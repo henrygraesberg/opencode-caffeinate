@@ -16,6 +16,14 @@ export interface InhibitorCommand {
   windowsHide?: boolean
 }
 
+// ES_CONTINUOUS (0x80000000) | ES_SYSTEM_REQUIRED (0x1): keep the system awake
+// until the calling thread exits, without keeping the display on.
+const ES_CONTINUOUS_AND_SYSTEM_REQUIRED = 2147483649
+
+export function encodePowerShellCommand(script: string): string {
+  return Buffer.from(script, "utf16le").toString("base64")
+}
+
 export function inhibitorCommand(platform: NodeJS.Platform, serverPid: number): InhibitorCommand | undefined {
   switch (platform) {
     case "darwin":
@@ -43,6 +51,29 @@ export function inhibitorCommand(platform: NodeJS.Platform, serverPid: number): 
           `while kill -0 ${serverPid} 2>/dev/null; do sleep 5; done`,
         ],
       }
+    case "win32": {
+      // A hidden PowerShell helper holds a SetThreadExecutionState request for
+      // as long as its thread lives and waits for the OpenCode server process.
+      // Windows clears the request automatically when the helper exits.
+      const script = [
+        `Add-Type -Namespace OpenCode -Name Sleep -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);'`,
+        `[OpenCode.Sleep]::SetThreadExecutionState(${ES_CONTINUOUS_AND_SYSTEM_REQUIRED}) | Out-Null`,
+        `Wait-Process -Id ${serverPid} -ErrorAction SilentlyContinue`,
+      ].join("; ")
+      return {
+        command: "powershell.exe",
+        args: [
+          "-NoLogo",
+          "-NoProfile",
+          "-NonInteractive",
+          "-WindowStyle",
+          "Hidden",
+          "-EncodedCommand",
+          encodePowerShellCommand(script),
+        ],
+        windowsHide: true,
+      }
+    }
     default:
       return undefined
   }
