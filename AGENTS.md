@@ -17,7 +17,9 @@ Guidance for AI agents maintaining this repository.
   - `tui-update.ts`: testable prompt/retry logic used by the TUI part
 - `tests/`: Bun test files (`*.test.ts`).
 - `install.sh`: curl installer. Copies from a checkout when run there; otherwise installs the plugin files from the latest GitHub release asset.
+- `install.ps1`: PowerShell installer for Windows. Copies from a checkout when run there; otherwise installs the plugin files from the latest GitHub release asset.
 - `install.mjs`: npx installer (`npx --yes github:henrygraesberg/opencode-caffeinate`). Copies the `src/` files.
+- `docs/`: static homepage served by GitHub Pages from the `main` branch's `/docs` folder.
 - Naming: the repository and npm package are `opencode-caffeinate`, but the installed plugin is named `session-caffeinate` (plugin ID in `src/index.ts` and directory under `~/.config/opencode/plugins/`).
 - License: MIT (see `LICENSE`).
 
@@ -55,8 +57,10 @@ Run all three before committing. Source imports use relative paths with `.ts` ex
 The upstream repository is `henrygraesberg/opencode-caffeinate`. Fork maintainers should update the repository slug wherever it is hardcoded:
 
 - `install.sh`: `DEFAULT_RELEASE_URL`.
+- `install.ps1`: `$DefaultReleaseUrl`.
 - `install.mjs`: usage comments (the `npx` specifier comes from the user).
 - `README.md`: install, uninstall, and raw script URLs.
+- `docs/index.html`: raw script URLs and repository links.
 - The release verification URL at the end of this file.
 
 Fork maintainers should also use their own AI attribution email as described above.
@@ -65,7 +69,7 @@ Fork maintainers should also use their own AI attribution email as described abo
 
 Every new release must increment the `version` field in `package.json` (semver) and keep `PLUGIN_VERSION` in `src/version.ts` in sync before the release is created. Do not reuse a released version. `tests/version.test.ts` verifies they match.
 
-Release tags are `v<version>` from `package.json` (for example `v0.2.0`). Each GitHub release must include a `session-caffeinate.tar.gz` asset containing these files from `src/` at the archive root: `index.ts`, `inhibitor.ts`, `manager.ts`, `rpc.ts`, `service.ts`, `tracker.ts`, `tui.ts`, `tui-update.ts`, `update.ts`, and `version.ts`. `install.sh` downloads the asset from `/releases/latest/download/session-caffeinate.tar.gz`, so keep the asset name and file layout stable. It can be pointed at another URL with `--release-url` or `OPENCODE_CAFFEINATE_RELEASE_URL`.
+Release tags are `v<version>` from `package.json` (for example `v0.2.0`). Each GitHub release must include a `session-caffeinate.tar.gz` asset containing these files from `src/` at the archive root: `index.ts`, `inhibitor.ts`, `manager.ts`, `rpc.ts`, `service.ts`, `tracker.ts`, `tui.ts`, `tui-update.ts`, `update.ts`, and `version.ts`. `install.sh` and `install.ps1` download the asset from `/releases/latest/download/session-caffeinate.tar.gz`, so keep the asset name and file layout stable. They can be pointed at another URL with `--release-url` or `-ReleaseUrl`, or `OPENCODE_CAFFEINATE_RELEASE_URL`.
 
 Release steps:
 

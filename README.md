@@ -12,19 +12,42 @@ Requires Node.js; no git needed. Copies the plugin files into the global OpenCod
 npx --yes github:henrygraesberg/opencode-caffeinate
 ```
 
+### PowerShell (Windows)
+
+Windows PowerShell and `tar` (included with Windows 10 version 1803 and later). Downloads the PowerShell installer with `Invoke-WebRequest` and runs it; it installs the plugin files from the latest GitHub release:
+
+```powershell
+Invoke-WebRequest -Uri https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.ps1 -OutFile install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
+```
+
+`Invoke-WebRequest` can be shortened to `iwr`. If you prefer a one-liner, `Invoke-RestMethod` (alias `irm`) can pipe the script to `Invoke-Expression` (alias `iex`):
+
+```powershell
+Invoke-RestMethod https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.ps1 | Invoke-Expression
+```
+
 ### curl
 
-macOS and Linux. Downloads the plugin files from the latest GitHub release into the global OpenCode plugins directory (requires `curl` or `wget`, and `tar`):
+macOS, Linux, and Windows through Git Bash, MSYS, Cygwin, or WSL. Downloads the plugin files from the latest GitHub release into the global OpenCode plugins directory (requires a POSIX shell, `curl` or `wget`, and `tar`):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.sh | sh
 ```
+
+Windows also ships `curl.exe`, but `install.sh` needs a POSIX `sh` as well. On native Windows PowerShell, use the PowerShell installer above.
 
 ### Uninstall
 
 ```sh
 npx --yes github:henrygraesberg/opencode-caffeinate --uninstall
 curl -fsSL https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.sh | sh -s -- --uninstall
+```
+
+With the PowerShell installer downloaded in the current directory:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
 ```
 
 ### From a checkout
@@ -34,6 +57,15 @@ curl -fsSL https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/
 ./install.sh --link       # symlink this checkout's src directory (for development)
 ./install.sh --uninstall  # remove the plugin
 ```
+
+On Windows PowerShell:
+
+```powershell
+.\install.ps1              # copy the plugin into the OpenCode config directory
+.\install.ps1 -Uninstall   # remove the plugin
+```
+
+If script execution is blocked by your execution policy, run the script with `powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1` (and add `-Uninstall` to remove the plugin).
 
 ### With OpenCode's plugin CLI
 
@@ -45,7 +77,7 @@ opencode plugin add github:<user>/opencode-caffeinate
 
 All installers put the plugin in `~/.config/opencode/plugins/session-caffeinate/` (override the config directory with `OPENCODE_CONFIG_DIR`). OpenCode discovers plugins in that directory automatically and applies changes live. The plugin exposes no tools or commands; it only manages the sleep inhibitor.
 
-`install.sh` copies the `src/` files from a checkout when run there. When run on its own (piped from curl), it downloads `session-caffeinate.tar.gz` from the latest GitHub release and extracts the plugin files into the plugins directory; use `--release-url <url>` or `OPENCODE_CAFFEINATE_RELEASE_URL` to use a different release asset URL. `install.mjs` backs the npx command and only needs Node.js.
+`install.sh` copies the `src/` files from a checkout when run there. When run on its own (piped from curl), it downloads `session-caffeinate.tar.gz` from the latest GitHub release and extracts the plugin files into the plugins directory; use `--release-url <url>` or `OPENCODE_CAFFEINATE_RELEASE_URL` to use a different release asset URL. `install.ps1` is the PowerShell equivalent: it copies `src/` from a checkout when run there, otherwise downloads the same release asset; use `-ReleaseUrl <url>` or `OPENCODE_CAFFEINATE_RELEASE_URL` to override the asset URL. `install.mjs` backs the npx command and only needs Node.js.
 
 ## Behavior
 
@@ -73,7 +105,7 @@ All installers put the plugin in `~/.config/opencode/plugins/session-caffeinate/
 - Linux: `systemd-inhibit` (systemd/logind)
 - Windows: Windows PowerShell (`powershell.exe`, built in)
 - OpenCode V2
-- Installers: POSIX shell, `curl` or `wget`, and `tar` for `install.sh`; Node.js for npx
+- Installers: POSIX shell, `curl` or `wget`, and `tar` for `install.sh`; Windows PowerShell and `tar` for `install.ps1`; Node.js for npx
 
 ## Notes
 
