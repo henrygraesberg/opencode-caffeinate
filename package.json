@@ -1,0 +1,26 @@
+{
+  "name": "opencode-caffeinate",
+  "version": "0.1.0",
+  "description": "Let your computer sleep while no prompts are active, and keep it online while opencode jobs are running",
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "files": [
+    "index.ts",
+    "manager.ts",
+    "tracker.ts",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@opencode/plugin": "^2.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "typescript": "^7.1.2"
+  }
+}
