@@ -1,20 +1,49 @@
 # opencode-caffeinate
 
-OpenCode plugin that runs macOS `caffeinate` while OpenCode sessions are working and stops it when all work is finished.
+OpenCode plugin that keeps your computer awake while OpenCode sessions are working and stops once all work is finished. Works on macOS, Linux, and Windows.
 
 ## Behavior
 
-- Starts `/usr/bin/caffeinate` when a session starts executing a task (`session.execution.started`), including subagent sessions.
+- Starts a platform sleep inhibitor when a session starts executing a task (`session.execution.started`), including subagent sessions.
 - Keeps running while background jobs are still running (`experimental.job.updated` with status `running`), such as background shells, subagents, and image or video jobs.
 - Stops about 1.5 seconds after the last session execution and background job finish.
-- Runs one `caffeinate` per OpenCode server process, shared by all locations.
-- Uses `caffeinate -i -m -s -w <server pid>`: prevents idle system sleep, disk idle sleep, and system sleep on AC power. Display sleep is not blocked (`-d` is not passed).
-- `-w` ties the assertion to the server process, so the assertion is released automatically if OpenCode exits without running cleanup.
-- Plugin reloads keep the running `caffeinate`, tracked state, and the old event stream alive briefly (1.5 second grace period) so no events are lost while the replacement instance connects.
+- Runs one inhibitor per OpenCode server process, shared by all locations.
+- Does not block display sleep on any platform.
+- Ties the inhibitor to the OpenCode server process, so the request is released if OpenCode exits without running cleanup.
+- Plugin reloads keep the running inhibitor, tracked state, and the old event stream alive briefly (1.5 second grace period) so no events are lost while the replacement instance connects.
+
+### Platforms
+
+| Platform | Helper | Effect |
+| --- | --- | --- |
+| macOS | `/usr/bin/caffeinate -i -m -s -w <server pid>` | Prevents idle system sleep, disk idle sleep, and system sleep on AC power |
+| Linux | `systemd-inhibit --what=idle:sleep --who=opencode --why="OpenCode session is running" --mode=block sh -c 'while kill -0 <server pid> 2>/dev/null; do sleep 5; done'` | Blocks logind idle and sleep while the loop runs |
+| Windows | Hidden `powershell.exe` helper calling `SetThreadExecutionState(0x80000001)` (`ES_CONTINUOUS` + `ES_SYSTEM_REQUIRED`) and waiting on the server pid | Keeps the system awake while the PowerShell thread lives |
 
 ## Install
 
-Run the installer from a checkout:
+### One-liners
+
+macOS and Linux (requires `git`; clones the repository into the OpenCode plugins directory):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.sh | sh
+```
+
+Any OS with Node.js (copies the plugin files, no git needed):
+
+```sh
+npx --yes github:henrygraesberg/opencode-caffeinate
+```
+
+To uninstall with either method, pass `--uninstall`:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.sh | sh -s -- --uninstall
+npx --yes github:henrygraesberg/opencode-caffeinate --uninstall
+```
+
+### From a checkout
 
 ```sh
 ./install.sh              # copy the plugin into the OpenCode config directory
@@ -22,30 +51,32 @@ Run the installer from a checkout:
 ./install.sh --uninstall  # remove the plugin
 ```
 
-The plugin is installed to `~/.config/opencode/plugins/opencode-caffeinate/` (override the config directory with `OPENCODE_CONFIG_DIR`). OpenCode discovers plugins in that directory automatically and applies the change live. The plugin exposes no tools or commands; it only manages `caffeinate`.
+The plugin is installed to `~/.config/opencode/plugins/opencode-caffeinate/` (override the config directory with `OPENCODE_CONFIG_DIR`). OpenCode discovers plugins in that directory automatically and applies changes live. The plugin exposes no tools or commands; it only manages the sleep inhibitor.
 
-To install manually, copy or symlink `index.ts`, `manager.ts`, and `tracker.ts` into `~/.config/opencode/plugins/opencode-caffeinate/`.
+`install.sh` copies from a checkout when run there. When run on its own (piped from curl), it clones `https://github.com/henrygraesberg/opencode-caffeinate.git` into the plugins directory and runs `git pull --ff-only` on later runs; use `--repo <url>` or `OPENCODE_CAFFEINATE_REPO` to use a different repository URL. `install.mjs` backs the npx command and only needs Node.js.
 
-## Share
+### With OpenCode's plugin CLI
 
-This is a standard OpenCode plugin package, so once the repository is pushed you can install it with OpenCode's plugin CLI:
+You can also install the repository as a package plugin:
 
 ```sh
 opencode plugin add github:<user>/opencode-caffeinate
 ```
 
-Or share the repository and let others run `./install.sh` after cloning.
-
 ## Requirements
 
-- macOS (`/usr/bin/caffeinate`)
+- macOS: `/usr/bin/caffeinate` (built in)
+- Linux: `systemd-inhibit` (systemd/logind)
+- Windows: Windows PowerShell (`powershell.exe`, built in)
 - OpenCode V2
-- POSIX shell for the installer
+- Installers: POSIX shell and `git` for `install.sh`; Node.js for npx
 
 ## Notes
 
-- `-s` only applies on AC power. Closing the lid or sleeping manually still sleeps the machine.
-- The plugin is a no-op on non-macOS systems because `/usr/bin/caffeinate` does not exist there; the spawn error is logged.
+- On macOS, `-s` only applies on AC power. Closing the lid or sleeping manually still sleeps the machine.
+- On Linux, systems without systemd/logind are not inhibited; the spawn error is logged.
+- On unsupported platforms, the spawn error is logged and the plugin does nothing.
+- If the helper cannot start for any reason, the error is logged and the plugin continues without sleep inhibition.
 
 ## Development
 
