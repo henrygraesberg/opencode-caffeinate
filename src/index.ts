@@ -1,7 +1,9 @@
 import { Plugin } from "@opencode/plugin"
 import { spawnInhibitor } from "./inhibitor.ts"
 import { createInhibitorManager, DEFAULT_GRACE_MS, type InhibitorManager } from "./manager.ts"
+import { UpdateRpc } from "./rpc.ts"
 import { fetchActiveSessionIDs } from "./service.ts"
+import { getUpdateCheck, updateStatus } from "./update.ts"
 
 // The plugin is instantiated once per location inside the same server process.
 // Keep one manager on globalThis so all locations share one sleep-inhibitor
@@ -57,6 +59,10 @@ export default Plugin.define({
     const unsubscribe = manager.subscribe()
     const controller = new AbortController()
 
+    // Start the release check once per OpenCode server process. The result is
+    // cached so the TUI can ask for it without making another network request.
+    void getUpdateCheck()
+
     void (async () => {
       while (!controller.signal.aborted) {
         try {
@@ -74,8 +80,18 @@ export default Plugin.define({
       }
     })()
 
+    let rpc: { dispose(): Promise<void> } | undefined
+    try {
+      rpc = await ctx.rpc.register(UpdateRpc, {
+        status: async () => updateStatus(),
+      })
+    } catch (error) {
+      console.error("[session-caffeinate] failed to register update RPC", error)
+    }
+
     return () => {
       unsubscribe()
+      if (rpc) void rpc.dispose()
       // Keep the old event stream open briefly so a plugin reload does not
       // drop events before the replacement instance's stream connects.
       const timer = setTimeout(() => controller.abort(), DEFAULT_GRACE_MS)
