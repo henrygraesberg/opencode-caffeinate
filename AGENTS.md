@@ -32,10 +32,29 @@ Run all three before committing. Source imports use relative paths with `.ts` ex
 - Any commit authored or co-authored by an AI must label the AI in a trailer in addition to the human author:
 
   ```
-  Co-authored-by: <Model Name and Version> <no-reply-ai@graesberg.com>
+  Co-authored-by: <Model Name and Version> <ai-attribution-email>
   ```
 
-  For example: `Co-authored-by: Deepseek v4.1 Flash 1214 <no-reply-ai@graesberg.com>`. Use the actual model name and version that contributed. Never omit this trailer for AI-assisted commits.
+  Replace `<ai-attribution-email>` with the address the user or repository owner specifies for AI attribution. Use the actual model name and version that contributed. Never omit this trailer for AI-assisted commits.
+
+  In the upstream repository maintained by `henrygraesberg`, the address is `no-reply-ai@graesberg.com`, for example:
+
+  ```
+  Co-authored-by: Deepseek v4.1 Flash 1214 <no-reply-ai@graesberg.com>
+  ```
+
+  If you are working in a fork or for another maintainer, do not use `no-reply-ai@graesberg.com`; use the address they specify instead, keeping the same trailer format.
+
+## Forking and outside maintenance
+
+The upstream repository is `henrygraesberg/opencode-caffeinate`. Fork maintainers should update the repository slug wherever it is hardcoded:
+
+- `install.sh`: `DEFAULT_RELEASE_URL`.
+- `install.mjs`: usage comments (the `npx` specifier comes from the user).
+- `README.md`: install, uninstall, and raw script URLs.
+- The release verification URL at the end of this file.
+
+Fork maintainers should also use their own AI attribution email as described above.
 
 ## Releases
 
