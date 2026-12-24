@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
-import { createCaffeinateManager, type CaffeinateChild, type Timers } from "./manager.ts"
+import type { InhibitorChild } from "./inhibitor.ts"
+import { createInhibitorManager, type Timers } from "./manager.ts"
 import type { CaffeinateEvent } from "./tracker.ts"
 
 const GRACE = 1000
@@ -17,7 +18,7 @@ const job = (id: string, status: string): CaffeinateEvent => ({
   data: { info: { id, status } },
 })
 
-interface FakeChild extends CaffeinateChild {
+interface FakeChild extends InhibitorChild {
   killed: number
   unrefed: boolean
   emit(event: "exit" | "error", arg?: unknown): void
@@ -86,7 +87,7 @@ function setup() {
   const timers = createFakeTimers()
   const children: FakeChild[] = []
   const errors: unknown[] = []
-  const manager = createCaffeinateManager({
+  const manager = createInhibitorManager({
     graceMs: GRACE,
     timers: timers.clock,
     onError: (error) => errors.push(error),
@@ -99,7 +100,7 @@ function setup() {
   return { manager, timers, children, errors }
 }
 
-describe("createCaffeinateManager", () => {
+describe("createInhibitorManager", () => {
   test("does nothing while idle", () => {
     const { manager, timers, children } = setup()
     manager.subscribe()
@@ -380,7 +381,7 @@ describe("createCaffeinateManager", () => {
     const errors: unknown[] = []
     const children: FakeChild[] = []
     let fail = true
-    const manager = createCaffeinateManager({
+    const manager = createInhibitorManager({
       graceMs: GRACE,
       timers: timers.clock,
       onError: (error) => errors.push(error),
@@ -425,7 +426,7 @@ describe("createCaffeinateManager", () => {
     const timers = createFakeTimers()
     const errors: unknown[] = []
     const children: FakeChild[] = []
-    const manager = createCaffeinateManager({
+    const manager = createInhibitorManager({
       graceMs: GRACE,
       timers: timers.clock,
       onError: (error) => errors.push(error),

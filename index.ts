@@ -1,32 +1,18 @@
 import { Plugin } from "@opencode/plugin"
-import { spawn } from "node:child_process"
-import { createCaffeinateManager, DEFAULT_GRACE_MS, type CaffeinateChild, type CaffeinateManager } from "./manager.ts"
+import { spawnInhibitor } from "./inhibitor.ts"
+import { createInhibitorManager, DEFAULT_GRACE_MS, type InhibitorManager } from "./manager.ts"
 
 // The plugin is instantiated once per location inside the same server process.
-// Keep one manager on globalThis so all locations share one caffeinate process
-// and tracking state survives a plugin reload.
+// Keep one manager on globalThis so all locations share one sleep-inhibitor
+// process and tracking state survives a plugin reload.
 const MANAGER_KEY = Symbol.for("opencode.caffeinate.manager")
 
-const CAFFEINATE = "/usr/bin/caffeinate"
-
-// -i: prevent idle system sleep, -m: prevent disk idle sleep, -s: prevent system
-// sleep while on AC power. Display sleep is left alone (-d not set).
-const CAFFEINATE_FLAGS = ["-i", "-m", "-s"]
-
-// -w ties the assertion to this process: if OpenCode dies without running
-// cleanup, caffeinate releases the assertion as soon as the process exits.
-function spawnCaffeinate(): CaffeinateChild {
-  return spawn(CAFFEINATE, [...CAFFEINATE_FLAGS, "-w", String(process.pid)], {
-    stdio: "ignore",
-  })
-}
-
-function getManager(): CaffeinateManager {
-  const holder = globalThis as unknown as Record<symbol, CaffeinateManager | undefined>
+function getManager(): InhibitorManager {
+  const holder = globalThis as unknown as Record<symbol, InhibitorManager | undefined>
   let manager = holder[MANAGER_KEY]
   if (!manager) {
-    manager = createCaffeinateManager({
-      spawn: spawnCaffeinate,
+    manager = createInhibitorManager({
+      spawn: () => spawnInhibitor(),
       onError: (error) => console.error("[opencode-caffeinate]", error),
     })
     holder[MANAGER_KEY] = manager

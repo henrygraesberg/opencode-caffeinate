@@ -1,34 +1,29 @@
-// Owns the single caffeinate child process. It starts when the first session or
-// job begins doing work and stops once all of them have finished.
+// Owns the single sleep-inhibitor child process. It starts when the first
+// session or job begins doing work and stops once all of them have finished.
 //
 // The manager is shared by every plugin instance in an OpenCode server process
 // (one instance is loaded per location), so state lives behind a refcounted
 // subscribe()/unsubscribe() pair. When the last subscriber leaves, a short grace
 // period keeps the process and its tracking state alive across plugin reloads; if
-// nobody resubscribes, state is dropped and caffeinate is stopped.
+// nobody resubscribes, state is dropped and the inhibitor is stopped.
 
+import type { InhibitorChild } from "./inhibitor.ts"
 import { createActivityTracker, toActivityEvent, type CaffeinateEvent } from "./tracker.ts"
-
-export interface CaffeinateChild {
-  kill(signal?: NodeJS.Signals | number): unknown
-  unref?(): void
-  once?(event: "exit" | "error", listener: (...args: any[]) => void): unknown
-}
 
 export interface Timers {
   setTimeout(callback: () => void, ms: number): unknown
   clearTimeout(handle: unknown): void
 }
 
-export interface CaffeinateManagerOptions {
-  spawn: () => CaffeinateChild
+export interface InhibitorManagerOptions {
+  spawn: () => InhibitorChild
   /** How long to wait before stopping after work finishes or the last subscriber leaves. */
   graceMs?: number
   timers?: Timers
   onError?: (error: unknown) => void
 }
 
-export interface CaffeinateManager {
+export interface InhibitorManager {
   /** Register a plugin instance; returns an idempotent unsubscribe function. */
   subscribe(): () => void
   handleEvent(event: CaffeinateEvent): void
@@ -47,14 +42,14 @@ const defaultTimers: Timers = {
   },
 }
 
-export function createCaffeinateManager(options: CaffeinateManagerOptions): CaffeinateManager {
+export function createInhibitorManager(options: InhibitorManagerOptions): InhibitorManager {
   const timers = options.timers ?? defaultTimers
   const graceMs = options.graceMs ?? DEFAULT_GRACE_MS
   const tracker = createActivityTracker()
   const report = (error: unknown) => options.onError?.(error)
 
   let subscribers = 0
-  let child: CaffeinateChild | undefined
+  let child: InhibitorChild | undefined
   let stopTimer: unknown
 
   const clearStopTimer = () => {
@@ -76,7 +71,7 @@ export function createCaffeinateManager(options: CaffeinateManagerOptions): Caff
 
   const startChild = () => {
     if (child) return
-    let spawned: CaffeinateChild
+    let spawned: InhibitorChild
     try {
       spawned = options.spawn()
     } catch (error) {

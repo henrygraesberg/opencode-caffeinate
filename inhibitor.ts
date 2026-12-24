@@ -1,0 +1,44 @@
+// Platform-specific sleep inhibition. Each supported platform runs one
+// long-lived helper process that holds the sleep-blocking request while the
+// manager keeps the process alive.
+
+import { spawn } from "node:child_process"
+
+export interface InhibitorChild {
+  kill(signal?: NodeJS.Signals | number): unknown
+  unref?(): void
+  once?(event: "exit" | "error", listener: (...args: any[]) => void): unknown
+}
+
+export interface InhibitorCommand {
+  command: string
+  args: string[]
+  windowsHide?: boolean
+}
+
+export function inhibitorCommand(platform: NodeJS.Platform, serverPid: number): InhibitorCommand | undefined {
+  switch (platform) {
+    case "darwin":
+      // -i: prevent idle system sleep, -m: prevent disk idle sleep, -s: prevent
+      // system sleep while on AC power. Display sleep is left alone (-d not set).
+      // -w ties the assertion to the OpenCode server process.
+      return {
+        command: "/usr/bin/caffeinate",
+        args: ["-i", "-m", "-s", "-w", String(serverPid)],
+      }
+    default:
+      return undefined
+  }
+}
+
+export function spawnInhibitor(
+  platform: NodeJS.Platform = process.platform,
+  serverPid: number = process.pid,
+): InhibitorChild {
+  const spec = inhibitorCommand(platform, serverPid)
+  if (!spec) throw new Error(`opencode-caffeinate: sleep inhibition is not supported on platform "${platform}"`)
+  return spawn(spec.command, spec.args, {
+    stdio: "ignore",
+    windowsHide: spec.windowsHide ?? false,
+  })
+}

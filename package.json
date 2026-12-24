@@ -8,6 +8,7 @@
   },
   "files": [
     "index.ts",
+    "inhibitor.ts",
     "manager.ts",
     "tracker.ts",
     "README.md"
