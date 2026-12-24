@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Let your computer sleep while no prompts are active, and keep it online while opencode jobs are running",
   "type": "module",
+  "bin": "./install.mjs",
   "exports": {
     ".": "./index.ts"
   },
@@ -11,6 +12,7 @@
     "inhibitor.ts",
     "manager.ts",
     "tracker.ts",
+    "install.mjs",
     "README.md"
   ],
   "scripts": {
