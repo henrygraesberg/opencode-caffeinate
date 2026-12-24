@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { createActivityTracker, toActivityEvent, type ActivityEvent, type CaffeinateEvent } from "./src/tracker.ts"
+import { createActivityTracker, toActivityEvent, type ActivityEvent, type CaffeinateEvent } from "../src/tracker.ts"
 
 const sessionEvent = (
   type:

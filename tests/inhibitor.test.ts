@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { encodePowerShellCommand, inhibitorCommand, spawnInhibitor } from "./src/inhibitor.ts"
+import { encodePowerShellCommand, inhibitorCommand, spawnInhibitor } from "../src/inhibitor.ts"
 
 describe("inhibitorCommand", () => {
   test("uses caffeinate on macOS, tied to the server pid", () => {
