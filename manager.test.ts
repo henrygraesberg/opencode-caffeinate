@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
-import type { InhibitorChild } from "./inhibitor.ts"
-import { createInhibitorManager, type Timers } from "./manager.ts"
-import type { CaffeinateEvent } from "./tracker.ts"
+import type { InhibitorChild } from "./src/inhibitor.ts"
+import { createInhibitorManager, type Timers } from "./src/manager.ts"
+import type { CaffeinateEvent } from "./src/tracker.ts"
 
 const GRACE = 1000
 

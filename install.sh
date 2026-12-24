@@ -7,7 +7,7 @@
 #
 # Usage:
 #   ./install.sh              copy the plugin into the OpenCode config directory
-#   ./install.sh --link       symlink this checkout instead (for development)
+#   ./install.sh --link       symlink this checkout's src directory (for development)
 #   ./install.sh --uninstall  remove the installed plugin
 #
 # Environment:
@@ -17,7 +17,7 @@
 
 set -eu
 
-PLUGIN_ID="opencode-caffeinate"
+PLUGIN_ID="session-caffeinate"
 PLUGIN_FILES="index.ts inhibitor.ts manager.ts tracker.ts"
 DEFAULT_REPO_URL="https://github.com/henrygraesberg/opencode-caffeinate.git"
 REPO_URL="${OPENCODE_CAFFEINATE_REPO:-$DEFAULT_REPO_URL}"
@@ -27,15 +27,15 @@ TARGET="$PLUGINS_DIR/$PLUGIN_ID"
 
 usage() {
   cat <<EOF
-Install, update, or remove the opencode-caffeinate OpenCode plugin.
+Install, update, or remove the session-caffeinate OpenCode plugin.
 
 Usage:
   ./install.sh              copy the plugin into the OpenCode config directory
-  ./install.sh --link       symlink this checkout instead (for development)
+  ./install.sh --link       symlink this checkout's src directory (for development)
   ./install.sh --uninstall  remove the installed plugin
   ./install.sh --help       show this help
 
-Run from a checkout to copy (or link) that checkout. Run on its own, for
+Run from a checkout to copy (or link) that checkout's src files. Run on its own, for
 example piped from curl, to clone the repository into the plugins directory.
 
 Options:
@@ -93,7 +93,7 @@ SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 
 is_checkout=1
 for file in $PLUGIN_FILES; do
-  if [ ! -f "$SCRIPT_DIR/$file" ]; then
+  if [ ! -f "$SCRIPT_DIR/src/$file" ]; then
     is_checkout=0
     break
   fi
@@ -109,12 +109,12 @@ if [ "$is_checkout" = "1" ]; then
   rm -rf -- "$TARGET"
 
   if [ "$mode" = "link" ]; then
-    ln -s -- "$SCRIPT_DIR" "$TARGET"
-    echo "Linked $TARGET -> $SCRIPT_DIR"
+    ln -s -- "$SCRIPT_DIR/src" "$TARGET"
+    echo "Linked $TARGET -> $SCRIPT_DIR/src"
   else
     mkdir -p "$TARGET"
     for file in $PLUGIN_FILES; do
-      cp -- "$SCRIPT_DIR/$file" "$TARGET/$file"
+      cp -- "$SCRIPT_DIR/src/$file" "$TARGET/$file"
     done
     echo "Installed $TARGET"
   fi
@@ -152,7 +152,7 @@ else
     fi
   fi
 
-  if [ ! -f "$TARGET/index.ts" ]; then
+  if [ ! -f "$TARGET/src/index.ts" ]; then
     echo "install.sh: $REPO_URL does not look like the opencode-caffeinate repository" >&2
     rm -rf -- "$TARGET"
     exit 1

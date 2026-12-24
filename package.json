@@ -2,18 +2,17 @@
   "name": "opencode-caffeinate",
   "version": "0.1.0",
   "description": "Let your computer sleep while no prompts are active, and keep it online while opencode jobs are running",
+  "license": "MIT",
   "type": "module",
   "bin": "./install.mjs",
   "exports": {
-    ".": "./index.ts"
+    ".": "./src/index.ts"
   },
   "files": [
-    "index.ts",
-    "inhibitor.ts",
-    "manager.ts",
-    "tracker.ts",
+    "src",
     "install.mjs",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "test": "bun test",

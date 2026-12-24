@@ -1,0 +1,72 @@
+# AGENTS.md
+
+Guidance for AI agents maintaining this repository.
+
+## Project layout
+
+- `src/`: the minimum files required for the plugin at runtime:
+  - `index.ts`: OpenCode plugin entry point (event subscription and manager wiring)
+  - `manager.ts`: shared inhibitor process lifecycle, refcounting, and reload grace period
+  - `tracker.ts`: pure active session and background job tracking
+  - `inhibitor.ts`: platform-specific sleep-inhibition commands (macOS, Linux, Windows)
+- `tests/`: Bun test files (`*.test.ts`).
+- `install.sh`: curl installer. Copies from a checkout when run there; otherwise installs the plugin files from the latest GitHub release asset.
+- `install.mjs`: npx installer (`npx --yes github:henrygraesberg/opencode-caffeinate`). Copies the `src/` files.
+- Naming: the repository and npm package are `opencode-caffeinate`, but the installed plugin is named `session-caffeinate` (plugin ID in `src/index.ts` and directory under `~/.config/opencode/plugins/`).
+- License: MIT (see `LICENSE`).
+
+## Development
+
+```sh
+bun install
+bun test
+bun run typecheck
+```
+
+Run all three before committing. Source imports use relative paths with `.ts` extensions (`./manager.ts`; from tests `../src/manager.ts`). Keep platform-specific logic in `src/inhibitor.ts` and keep the platform command builders pure so they can be unit tested.
+
+## Commits and AI attribution
+
+- Use small, focused commits with Conventional Commit subjects (`feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `chore:`).
+- Any commit authored or co-authored by an AI must label the AI in a trailer in addition to the human author:
+
+  ```
+  Co-authored-by: <Model Name and Version> <no-reply-ai@graesberg.com>
+  ```
+
+  For example: `Co-authored-by: Deepseek v4.1 Flash 1214 <no-reply-ai@graesberg.com>`. Use the actual model name and version that contributed. Never omit this trailer for AI-assisted commits.
+
+## Releases
+
+Every new release must increment the `version` field in `package.json` (semver) before the release is created. Do not reuse a released version.
+
+Release tags are `v<version>` from `package.json` (for example `v0.2.0`). Each GitHub release must include a `session-caffeinate.tar.gz` asset containing these files from `src/` at the archive root: `index.ts`, `inhibitor.ts`, `manager.ts`, and `tracker.ts`. `install.sh` downloads the asset from `/releases/latest/download/session-caffeinate.tar.gz`, so keep the asset name and file layout stable.
+
+Release steps:
+
+1. Bump `version` in `package.json` and commit the change.
+2. Run `bun test` and `bun run typecheck`.
+3. Build the release asset:
+
+   ```sh
+   tar -czf session-caffeinate.tar.gz -C src index.ts inhibitor.ts manager.ts tracker.ts
+   ```
+
+4. Tag and push:
+
+   ```sh
+   git tag v<version>
+   git push origin main --tags
+   ```
+
+5. Create the GitHub release with the asset:
+
+   ```sh
+   gh release create v<version> session-caffeinate.tar.gz --title "v<version>" --generate-notes
+   ```
+
+6. Verify the asset is reachable:
+
+   ```sh
+   curl -fsSL https://github.com/henrygraesberg/opencode-caffeinate/releases/latest/download/session-caffeinate.tar.gz | tar -tzf -
+   ```

@@ -1,6 +1,51 @@
 # opencode-caffeinate
 
-OpenCode plugin that keeps your computer awake while OpenCode sessions are working and stops once all work is finished. Works on macOS, Linux, and Windows.
+OpenCode plugin that keeps your computer awake while OpenCode sessions are working and stops once all work is finished. Works on macOS, Linux, and Windows. When installed, the plugin is called `session-caffeinate`.
+
+## Install
+
+### npx (recommended)
+
+Requires Node.js; no git needed. Copies the plugin files into the global OpenCode plugins directory:
+
+```sh
+npx --yes github:henrygraesberg/opencode-caffeinate
+```
+
+### curl
+
+macOS and Linux. Clones the repository into the global OpenCode plugins directory (requires `git`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.sh | sh
+```
+
+### Uninstall
+
+```sh
+npx --yes github:henrygraesberg/opencode-caffeinate --uninstall
+curl -fsSL https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.sh | sh -s -- --uninstall
+```
+
+### From a checkout
+
+```sh
+./install.sh              # copy the plugin into the OpenCode config directory
+./install.sh --link       # symlink this checkout's src directory (for development)
+./install.sh --uninstall  # remove the plugin
+```
+
+### With OpenCode's plugin CLI
+
+You can also install the repository as a package plugin:
+
+```sh
+opencode plugin add github:<user>/opencode-caffeinate
+```
+
+All installers put the plugin in `~/.config/opencode/plugins/session-caffeinate/` (override the config directory with `OPENCODE_CONFIG_DIR`). OpenCode discovers plugins in that directory automatically and applies changes live. The plugin exposes no tools or commands; it only manages the sleep inhibitor.
+
+`install.sh` copies the `src/` files from a checkout when run there. When run on its own (piped from curl), it clones `https://github.com/henrygraesberg/opencode-caffeinate.git` into the plugins directory and runs `git pull --ff-only` on later runs; use `--repo <url>` or `OPENCODE_CAFFEINATE_REPO` to use a different repository URL. `install.mjs` backs the npx command and only needs Node.js.
 
 ## Behavior
 
@@ -19,49 +64,6 @@ OpenCode plugin that keeps your computer awake while OpenCode sessions are worki
 | macOS | `/usr/bin/caffeinate -i -m -s -w <server pid>` | Prevents idle system sleep, disk idle sleep, and system sleep on AC power |
 | Linux | `systemd-inhibit --what=idle:sleep --who=opencode --why="OpenCode session is running" --mode=block sh -c 'while kill -0 <server pid> 2>/dev/null; do sleep 5; done'` | Blocks logind idle and sleep while the loop runs |
 | Windows | Hidden `powershell.exe` helper calling `SetThreadExecutionState(0x80000001)` (`ES_CONTINUOUS` + `ES_SYSTEM_REQUIRED`) and waiting on the server pid | Keeps the system awake while the PowerShell thread lives |
-
-## Install
-
-### One-liners
-
-macOS and Linux (requires `git`; clones the repository into the OpenCode plugins directory):
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.sh | sh
-```
-
-Any OS with Node.js (copies the plugin files, no git needed):
-
-```sh
-npx --yes github:henrygraesberg/opencode-caffeinate
-```
-
-To uninstall with either method, pass `--uninstall`:
-
-```sh
-curl -fsSL https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.sh | sh -s -- --uninstall
-npx --yes github:henrygraesberg/opencode-caffeinate --uninstall
-```
-
-### From a checkout
-
-```sh
-./install.sh              # copy the plugin into the OpenCode config directory
-./install.sh --link       # symlink this checkout instead (for development)
-./install.sh --uninstall  # remove the plugin
-```
-
-The plugin is installed to `~/.config/opencode/plugins/opencode-caffeinate/` (override the config directory with `OPENCODE_CONFIG_DIR`). OpenCode discovers plugins in that directory automatically and applies changes live. The plugin exposes no tools or commands; it only manages the sleep inhibitor.
-
-`install.sh` copies from a checkout when run there. When run on its own (piped from curl), it clones `https://github.com/henrygraesberg/opencode-caffeinate.git` into the plugins directory and runs `git pull --ff-only` on later runs; use `--repo <url>` or `OPENCODE_CAFFEINATE_REPO` to use a different repository URL. `install.mjs` backs the npx command and only needs Node.js.
-
-### With OpenCode's plugin CLI
-
-You can also install the repository as a package plugin:
-
-```sh
-opencode plugin add github:<user>/opencode-caffeinate
-```
 
 ## Requirements
 
@@ -85,3 +87,7 @@ bun install
 bun test
 bun run typecheck
 ```
+
+## License
+
+MIT. See [LICENSE](LICENSE).

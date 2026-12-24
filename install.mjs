@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Install the opencode-caffeinate OpenCode plugin from an npm-style package
+// Install the session-caffeinate OpenCode plugin from an npm-style package
 // without cloning the repository:
 //
 //   npx --yes github:henrygraesberg/opencode-caffeinate
@@ -14,9 +14,9 @@ import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
-const PLUGIN_ID = "opencode-caffeinate"
+const PLUGIN_ID = "session-caffeinate"
 const PLUGIN_FILES = ["index.ts", "inhibitor.ts", "manager.ts", "tracker.ts"]
-const SOURCE_DIR = path.dirname(fileURLToPath(import.meta.url))
+const SOURCE_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "src")
 const CONFIG_DIR =
   process.env.OPENCODE_CONFIG_DIR ||
   path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), "opencode")
@@ -24,7 +24,7 @@ const PLUGINS_DIR = path.join(CONFIG_DIR, "plugins")
 const TARGET = path.join(PLUGINS_DIR, PLUGIN_ID)
 
 function usage() {
-  console.log(`Install or remove the opencode-caffeinate OpenCode plugin.
+  console.log(`Install or remove the session-caffeinate OpenCode plugin.
 
 Usage:
   opencode-caffeinate              copy the plugin into the OpenCode config directory

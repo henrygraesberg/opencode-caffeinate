@@ -5,7 +5,7 @@ import { createInhibitorManager, DEFAULT_GRACE_MS, type InhibitorManager } from 
 // The plugin is instantiated once per location inside the same server process.
 // Keep one manager on globalThis so all locations share one sleep-inhibitor
 // process and tracking state survives a plugin reload.
-const MANAGER_KEY = Symbol.for("opencode.caffeinate.manager")
+const MANAGER_KEY = Symbol.for("opencode.session-caffeinate.manager")
 
 function getManager(): InhibitorManager {
   const holder = globalThis as unknown as Record<symbol, InhibitorManager | undefined>
@@ -13,7 +13,7 @@ function getManager(): InhibitorManager {
   if (!manager) {
     manager = createInhibitorManager({
       spawn: () => spawnInhibitor(),
-      onError: (error) => console.error("[opencode-caffeinate]", error),
+      onError: (error) => console.error("[session-caffeinate]", error),
     })
     holder[MANAGER_KEY] = manager
   }
@@ -30,7 +30,7 @@ const EVENT_TYPES = [
 ] as const
 
 export default Plugin.define({
-  id: "opencode-caffeinate",
+  id: "session-caffeinate",
   async setup(ctx) {
     const manager = getManager()
     const unsubscribe = manager.subscribe()
@@ -45,7 +45,7 @@ export default Plugin.define({
           manager.handleEvent(event)
         }
       } catch (error) {
-        if (!controller.signal.aborted) console.error("[opencode-caffeinate] event stream failed", error)
+        if (!controller.signal.aborted) console.error("[session-caffeinate] event stream failed", error)
       }
     })()
 

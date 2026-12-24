@@ -84,7 +84,7 @@ export function spawnInhibitor(
   serverPid: number = process.pid,
 ): InhibitorChild {
   const spec = inhibitorCommand(platform, serverPid)
-  if (!spec) throw new Error(`opencode-caffeinate: sleep inhibition is not supported on platform "${platform}"`)
+  if (!spec) throw new Error(`session-caffeinate: sleep inhibition is not supported on platform "${platform}"`)
   return spawn(spec.command, spec.args, {
     stdio: "ignore",
     windowsHide: spec.windowsHide ?? false,
