@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>opencode-caffeinate — keep your computer awake while OpenCode works</title>
+    <meta name="description" content="Keeps your computer awake while OpenCode sessions are working and lets it sleep once all work is finished. Works on macOS, Linux, and Windows.">
+    <link rel="canonical" href="https://oc-caffeinate.clanker.date/">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="opencode-caffeinate">
+    <meta property="og:description" content="Keep your computer awake while OpenCode works.">
+    <meta property="og:url" content="https://oc-caffeinate.clanker.date/">
+    <meta name="theme-color" content="#f4f4f4" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+    <script src="main.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+
+    <header class="site-header">
+      <div class="wrap header-inner">
+        <a class="brand" href="/">opencode-caffeinate</a>
+        <nav class="header-links" aria-label="Project links">
+          <a href="https://github.com/henrygraesberg/opencode-caffeinate#readme">README</a>
+          <a href="https://github.com/henrygraesberg/opencode-caffeinate">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="wrap" id="main">
+      <section class="intro" aria-labelledby="hero-title">
+        <h1 id="hero-title">Keep your computer awake while OpenCode works.</h1>
+        <p class="lead">An OpenCode V2 plugin that starts a sleep inhibitor while sessions are working and releases it once the work finishes. Works on macOS, Linux, and Windows.</p>
+      </section>
+
+      <section id="install" aria-labelledby="install-title">
+        <h2 id="install-title">Install</h2>
+        <p>Run one of these. Each copies the plugin into OpenCode's global plugins folder as <code>session-caffeinate</code>, where it is discovered automatically.</p>
+
+        <div class="install-option">
+          <div class="command-label">
+            <span><strong>npx</strong> <span class="meta">requires Node.js</span></span>
+            <button class="copy-button" type="button" data-copy="npx --yes github:henrygraesberg/opencode-caffeinate" data-copy-name="npx install command" aria-label="Copy npx install command"><span class="copy-label">Copy</span></button>
+          </div>
+          <pre><code>npx --yes github:henrygraesberg/opencode-caffeinate</code></pre>
+        </div>
+
+        <div class="install-option">
+          <div class="command-label">
+            <span><strong>PowerShell</strong> <span class="meta">Windows</span></span>
+            <button class="copy-button" type="button" data-copy="Invoke-WebRequest -Uri https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.ps1 -OutFile install.ps1&#10;powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1" data-copy-name="PowerShell install commands" aria-label="Copy PowerShell install commands"><span class="copy-label">Copy</span></button>
+          </div>
+          <pre><code>Invoke-WebRequest -Uri https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.ps1 -OutFile install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1</code></pre>
+        </div>
+
+        <div class="install-option">
+          <div class="command-label">
+            <span><strong>curl</strong> <span class="meta">macOS, Linux, Git Bash, WSL</span></span>
+            <button class="copy-button" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.sh | sh" data-copy-name="curl install command" aria-label="Copy curl install command"><span class="copy-label">Copy</span></button>
+          </div>
+          <pre><code>curl -fsSL https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.sh | sh</code></pre>
+        </div>
+
+        <p class="note">Run an installer again to update. Uninstall commands and other options are in the <a href="https://github.com/henrygraesberg/opencode-caffeinate#install">README</a>.</p>
+      </section>
+
+      <section id="behavior" aria-labelledby="behavior-title">
+        <h2 id="behavior-title">What it does</h2>
+        <ul>
+          <li>Starts a platform sleep inhibitor when a session begins executing a task, including subagent sessions.</li>
+          <li>Keeps it running while background shells, subagents, and image or video jobs are still running.</li>
+          <li>Stops about 1.5 seconds after the last session execution and background job finish.</li>
+          <li>Reconciles against OpenCode's active session list on load and every 15 seconds, so installing or reloading the plugin during a running task starts protection immediately.</li>
+          <li>Runs one inhibitor per OpenCode server process, shared by all locations. Reloads keep it alive briefly so no events are lost while the replacement connects.</li>
+        </ul>
+      </section>
+
+      <section id="platforms" aria-labelledby="platforms-title">
+        <h2 id="platforms-title">Platforms</h2>
+        <dl class="platforms">
+          <div>
+            <dt>macOS</dt>
+            <dd>Runs <code>caffeinate</code> to prevent idle system sleep, disk idle sleep, and system sleep on AC power.</dd>
+          </div>
+          <div>
+            <dt>Linux</dt>
+            <dd>Uses <code>systemd-inhibit</code> to block logind idle and sleep while the helper loop is alive. Requires systemd/logind.</dd>
+          </div>
+          <div>
+            <dt>Windows</dt>
+            <dd>Calls <code>SetThreadExecutionState</code> from a hidden PowerShell helper while the server process is alive.</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section id="notes" aria-labelledby="notes-title">
+        <h2 id="notes-title">Notes</h2>
+        <ul>
+          <li>Display sleep is not blocked. Closing the lid or sleeping manually still puts the machine to sleep, and macOS's <code>-s</code> flag only applies on AC power.</li>
+          <li>The inhibitor is tied to the OpenCode server process, so the request is released if OpenCode exits without running cleanup.</li>
+          <li>Once per server process, the plugin checks GitHub for a newer release and shows an update prompt when the TUI starts.</li>
+          <li>If the helper cannot start, the error is logged and the plugin continues without sleep inhibition.</li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap footer-inner">
+        <p>MIT licensed. <a href="https://github.com/henrygraesberg/opencode-caffeinate">Source on GitHub</a>.</p>
+        <nav class="footer-links" aria-label="More project links">
+          <a href="https://github.com/henrygraesberg/opencode-caffeinate/releases">Releases</a>
+          <a href="https://github.com/henrygraesberg/opencode-caffeinate/issues">Issues</a>
+          <a href="https://github.com/henrygraesberg/opencode-caffeinate/blob/main/LICENSE">License</a>
+        </nav>
+      </div>
+    </footer>
+
+    <p class="sr-only" role="status" aria-live="polite" data-copy-status></p>
+  </body>
+</html>
