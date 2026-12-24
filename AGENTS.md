@@ -40,7 +40,7 @@ Run all three before committing. Source imports use relative paths with `.ts` ex
 
 Every new release must increment the `version` field in `package.json` (semver) before the release is created. Do not reuse a released version.
 
-Release tags are `v<version>` from `package.json` (for example `v0.2.0`). Each GitHub release must include a `session-caffeinate.tar.gz` asset containing these files from `src/` at the archive root: `index.ts`, `inhibitor.ts`, `manager.ts`, and `tracker.ts`. `install.sh` downloads the asset from `/releases/latest/download/session-caffeinate.tar.gz`, so keep the asset name and file layout stable.
+Release tags are `v<version>` from `package.json` (for example `v0.2.0`). Each GitHub release must include a `session-caffeinate.tar.gz` asset containing these files from `src/` at the archive root: `index.ts`, `inhibitor.ts`, `manager.ts`, and `tracker.ts`. `install.sh` downloads the asset from `/releases/latest/download/session-caffeinate.tar.gz`, so keep the asset name and file layout stable. It can be pointed at another URL with `--release-url` or `OPENCODE_CAFFEINATE_RELEASE_URL`.
 
 Release steps:
 

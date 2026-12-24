@@ -14,7 +14,7 @@ npx --yes github:henrygraesberg/opencode-caffeinate
 
 ### curl
 
-macOS and Linux. Clones the repository into the global OpenCode plugins directory (requires `git`):
+macOS and Linux. Downloads the plugin files from the latest GitHub release into the global OpenCode plugins directory (requires `curl` or `wget`, and `tar`):
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.sh | sh
@@ -45,7 +45,7 @@ opencode plugin add github:<user>/opencode-caffeinate
 
 All installers put the plugin in `~/.config/opencode/plugins/session-caffeinate/` (override the config directory with `OPENCODE_CONFIG_DIR`). OpenCode discovers plugins in that directory automatically and applies changes live. The plugin exposes no tools or commands; it only manages the sleep inhibitor.
 
-`install.sh` copies the `src/` files from a checkout when run there. When run on its own (piped from curl), it clones `https://github.com/henrygraesberg/opencode-caffeinate.git` into the plugins directory and runs `git pull --ff-only` on later runs; use `--repo <url>` or `OPENCODE_CAFFEINATE_REPO` to use a different repository URL. `install.mjs` backs the npx command and only needs Node.js.
+`install.sh` copies the `src/` files from a checkout when run there. When run on its own (piped from curl), it downloads `session-caffeinate.tar.gz` from the latest GitHub release and extracts the plugin files into the plugins directory; use `--release-url <url>` or `OPENCODE_CAFFEINATE_RELEASE_URL` to use a different release asset URL. `install.mjs` backs the npx command and only needs Node.js.
 
 ## Behavior
 
@@ -71,7 +71,7 @@ All installers put the plugin in `~/.config/opencode/plugins/session-caffeinate/
 - Linux: `systemd-inhibit` (systemd/logind)
 - Windows: Windows PowerShell (`powershell.exe`, built in)
 - OpenCode V2
-- Installers: POSIX shell and `git` for `install.sh`; Node.js for npx
+- Installers: POSIX shell, `curl` or `wget`, and `tar` for `install.sh`; Node.js for npx
 
 ## Notes
 
@@ -87,6 +87,8 @@ bun install
 bun test
 bun run typecheck
 ```
+
+See [AGENTS.md](AGENTS.md) for commit attribution and release steps.
 
 ## License
 

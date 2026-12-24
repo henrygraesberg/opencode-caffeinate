@@ -1,26 +1,26 @@
 #!/bin/sh
-# Install the opencode-caffeinate OpenCode plugin for the current user.
+# Install the session-caffeinate OpenCode plugin for the current user.
 #
-# From a repository checkout this copies (or links) the checkout into the
-# OpenCode plugins directory. Run on its own, for example piped from curl, it
-# clones the repository there instead.
+# From a repository checkout this copies the src files (or links the src
+# directory) into the OpenCode plugins directory. Run on its own, for example
+# piped from curl, it installs the plugin files from the latest GitHub release.
 #
 # Usage:
-#   ./install.sh              copy the plugin into the OpenCode config directory
+#   ./install.sh              install the plugin into the OpenCode config directory
 #   ./install.sh --link       symlink this checkout's src directory (for development)
 #   ./install.sh --uninstall  remove the installed plugin
 #
 # Environment:
-#   OPENCODE_CONFIG_DIR      OpenCode config directory
-#                            (default: ${XDG_CONFIG_HOME:-$HOME/.config}/opencode)
-#   OPENCODE_CAFFEINATE_REPO  Git URL to clone when not run from a checkout
+#   OPENCODE_CONFIG_DIR              OpenCode config directory
+#                                    (default: ${XDG_CONFIG_HOME:-$HOME/.config}/opencode)
+#   OPENCODE_CAFFEINATE_RELEASE_URL  Release asset URL used when not run from a checkout
 
 set -eu
 
 PLUGIN_ID="session-caffeinate"
 PLUGIN_FILES="index.ts inhibitor.ts manager.ts tracker.ts"
-DEFAULT_REPO_URL="https://github.com/henrygraesberg/opencode-caffeinate.git"
-REPO_URL="${OPENCODE_CAFFEINATE_REPO:-$DEFAULT_REPO_URL}"
+DEFAULT_RELEASE_URL="https://github.com/henrygraesberg/opencode-caffeinate/releases/latest/download/session-caffeinate.tar.gz"
+RELEASE_URL="${OPENCODE_CAFFEINATE_RELEASE_URL:-$DEFAULT_RELEASE_URL}"
 CONFIG_DIR="${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode}"
 PLUGINS_DIR="$CONFIG_DIR/plugins"
 TARGET="$PLUGINS_DIR/$PLUGIN_ID"
@@ -30,22 +30,23 @@ usage() {
 Install, update, or remove the session-caffeinate OpenCode plugin.
 
 Usage:
-  ./install.sh              copy the plugin into the OpenCode config directory
+  ./install.sh              install the plugin into the OpenCode config directory
   ./install.sh --link       symlink this checkout's src directory (for development)
   ./install.sh --uninstall  remove the installed plugin
   ./install.sh --help       show this help
 
-Run from a checkout to copy (or link) that checkout's src files. Run on its own, for
-example piped from curl, to clone the repository into the plugins directory.
+Run from a checkout to copy (or link) its src files. Run on its own, for
+example piped from curl, to install the plugin files from the latest GitHub
+release.
 
 Options:
-  --repo <url>  Git URL to clone when not run from a checkout
-                (default: $DEFAULT_REPO_URL)
+  --release-url <url>  Release asset to download when not run from a checkout
+                       (default: $DEFAULT_RELEASE_URL)
 
 Environment:
-  OPENCODE_CONFIG_DIR      Override the OpenCode config directory
-                           (default: \${XDG_CONFIG_HOME:-\$HOME/.config}/opencode)
-  OPENCODE_CAFFEINATE_REPO  Same as --repo
+  OPENCODE_CONFIG_DIR              Override the OpenCode config directory
+                                   (default: \${XDG_CONFIG_HOME:-\$HOME/.config}/opencode)
+  OPENCODE_CAFFEINATE_RELEASE_URL  Same as --release-url
 EOF
 }
 
@@ -54,15 +55,15 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --link) mode="link"; shift ;;
     --uninstall) mode="uninstall"; shift ;;
-    --repo)
+    --release-url)
       if [ $# -lt 2 ]; then
-        echo "install.sh: --repo requires a URL" >&2
+        echo "install.sh: --release-url requires a URL" >&2
         exit 1
       fi
-      REPO_URL="$2"
+      RELEASE_URL="$2"
       shift 2
       ;;
-    --repo=*) REPO_URL="${1#--repo=}"; shift ;;
+    --release-url=*) RELEASE_URL="${1#--release-url=}"; shift ;;
     -h|--help) usage; exit 0 ;;
     *)
       echo "install.sh: unknown argument: $1" >&2
@@ -124,39 +125,50 @@ else
     exit 1
   fi
 
-  if ! command -v git >/dev/null 2>&1; then
-    echo "install.sh: git is required to clone $REPO_URL; install git or run from a checkout" >&2
+  if ! command -v tar >/dev/null 2>&1; then
+    echo "install.sh: tar is required to unpack the release archive" >&2
+    exit 1
+  fi
+  if ! command -v curl >/dev/null 2>&1 && ! command -v wget >/dev/null 2>&1; then
+    echo "install.sh: curl or wget is required to download $RELEASE_URL" >&2
     exit 1
   fi
 
-  mkdir -p "$PLUGINS_DIR"
+  TMP_DIR=$(mktemp -d)
+  trap 'rm -rf -- "$TMP_DIR"' 0
+  trap 'exit 1' 1 2 15
+  ARCHIVE="$TMP_DIR/session-caffeinate.tar.gz"
 
-  # Replace a development symlink with a real clone.
-  if [ -L "$TARGET" ]; then
-    rm -rf -- "$TARGET"
-  fi
-
-  if [ -d "$TARGET/.git" ]; then
-    echo "Updating $TARGET"
-    if ! git -C "$TARGET" pull --ff-only; then
-      echo "install.sh: failed to update $TARGET; remove it and run again" >&2
+  echo "Downloading $RELEASE_URL"
+  if command -v curl >/dev/null 2>&1; then
+    if ! curl -fsSL "$RELEASE_URL" -o "$ARCHIVE"; then
+      echo "install.sh: failed to download $RELEASE_URL" >&2
       exit 1
     fi
   else
-    rm -rf -- "$TARGET"
-    echo "Cloning $REPO_URL"
-    if ! git clone --depth 1 -- "$REPO_URL" "$TARGET"; then
-      rm -rf -- "$TARGET"
-      echo "install.sh: failed to clone $REPO_URL" >&2
+    if ! wget -qO "$ARCHIVE" "$RELEASE_URL"; then
+      echo "install.sh: failed to download $RELEASE_URL" >&2
       exit 1
     fi
   fi
 
-  if [ ! -f "$TARGET/src/index.ts" ]; then
-    echo "install.sh: $REPO_URL does not look like the opencode-caffeinate repository" >&2
+  mkdir -p "$PLUGINS_DIR"
+  rm -rf -- "$TARGET"
+  mkdir -p "$TARGET"
+
+  if ! tar -xzf "$ARCHIVE" -C "$TARGET"; then
     rm -rf -- "$TARGET"
+    echo "install.sh: failed to extract the release archive from $RELEASE_URL" >&2
     exit 1
   fi
+
+  for file in $PLUGIN_FILES; do
+    if [ ! -f "$TARGET/$file" ]; then
+      rm -rf -- "$TARGET"
+      echo "install.sh: $RELEASE_URL does not contain $file" >&2
+      exit 1
+    fi
+  done
   echo "Installed $TARGET"
 fi
 
