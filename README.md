@@ -14,18 +14,33 @@ OpenCode plugin that runs macOS `caffeinate` while OpenCode sessions are working
 
 ## Install
 
-The plugin is discovered automatically from `~/.config/opencode/plugins/`. Copy `index.ts`, `manager.ts`, and `tracker.ts` into `~/.config/opencode/plugins/opencode-caffeinate/`, or symlink this checkout:
+Run the installer from a checkout:
 
 ```sh
-ln -s ~/Documents/code/vibecoding/opencode-caffeinate ~/.config/opencode/plugins/opencode-caffeinate
+./install.sh              # copy the plugin into the OpenCode config directory
+./install.sh --link       # symlink this checkout instead (for development)
+./install.sh --uninstall  # remove the plugin
 ```
 
-Config changes apply live. The plugin exposes no tools or commands; it only manages `caffeinate`.
+The plugin is installed to `~/.config/opencode/plugins/opencode-caffeinate/` (override the config directory with `OPENCODE_CONFIG_DIR`). OpenCode discovers plugins in that directory automatically and applies the change live. The plugin exposes no tools or commands; it only manages `caffeinate`.
+
+To install manually, copy or symlink `index.ts`, `manager.ts`, and `tracker.ts` into `~/.config/opencode/plugins/opencode-caffeinate/`.
+
+## Share
+
+This is a standard OpenCode plugin package, so once the repository is pushed you can install it with OpenCode's plugin CLI:
+
+```sh
+opencode plugin add github:<user>/opencode-caffeinate
+```
+
+Or share the repository and let others run `./install.sh` after cloning.
 
 ## Requirements
 
 - macOS (`/usr/bin/caffeinate`)
 - OpenCode V2
+- POSIX shell for the installer
 
 ## Notes
 
