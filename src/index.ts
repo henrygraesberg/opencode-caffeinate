@@ -1,11 +1,13 @@
 import { Plugin } from "@opencode/plugin"
 import { spawnInhibitor } from "./inhibitor.ts"
 import { createInhibitorManager, DEFAULT_GRACE_MS, type InhibitorManager } from "./manager.ts"
+import { fetchActiveSessionIDs } from "./service.ts"
 
 // The plugin is instantiated once per location inside the same server process.
 // Keep one manager on globalThis so all locations share one sleep-inhibitor
 // process and tracking state survives a plugin reload.
-const MANAGER_KEY = Symbol.for("opencode.session-caffeinate.manager")
+const MANAGER_KEY = Symbol.for("opencode.session-caffeinate.manager.v2")
+const RETRY_DELAY_MS = 1000
 
 function getManager(): InhibitorManager {
   const holder = globalThis as unknown as Record<symbol, InhibitorManager | undefined>
@@ -13,11 +15,30 @@ function getManager(): InhibitorManager {
   if (!manager) {
     manager = createInhibitorManager({
       spawn: () => spawnInhibitor(),
+      discover: (signal) => fetchActiveSessionIDs({ signal }),
       onError: (error) => console.error("[session-caffeinate]", error),
     })
     holder[MANAGER_KEY] = manager
   }
   return manager
+}
+
+function wait(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal.aborted) {
+      resolve()
+      return
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const finish = () => {
+      if (timer !== undefined) clearTimeout(timer)
+      signal.removeEventListener("abort", finish)
+      resolve()
+    }
+    timer = setTimeout(finish, ms)
+    timer.unref?.()
+    signal.addEventListener("abort", finish, { once: true })
+  })
 }
 
 const EVENT_TYPES = [
@@ -37,15 +58,19 @@ export default Plugin.define({
     const controller = new AbortController()
 
     void (async () => {
-      try {
-        for await (const event of ctx.event.subscribe({
-          types: [...EVENT_TYPES],
-          signal: controller.signal,
-        })) {
-          manager.handleEvent(event)
+      while (!controller.signal.aborted) {
+        try {
+          for await (const event of ctx.event.subscribe({
+            types: [...EVENT_TYPES],
+            signal: controller.signal,
+          })) {
+            manager.handleEvent(event)
+          }
+        } catch (error) {
+          if (!controller.signal.aborted) console.error("[session-caffeinate] event stream failed", error)
         }
-      } catch (error) {
-        if (!controller.signal.aborted) console.error("[session-caffeinate] event stream failed", error)
+        if (controller.signal.aborted) break
+        await wait(RETRY_DELAY_MS, controller.signal)
       }
     })()
 

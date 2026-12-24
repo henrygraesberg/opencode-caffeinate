@@ -4,6 +4,13 @@ import { createInhibitorManager, type Timers } from "../src/manager.ts"
 import type { CaffeinateEvent } from "../src/tracker.ts"
 
 const GRACE = 1000
+const POLL = 5000
+
+const flush = async () => {
+  await Promise.resolve()
+  await Promise.resolve()
+  await Promise.resolve()
+}
 
 const started = (sessionID: string): CaffeinateEvent => ({
   type: "session.execution.started",
@@ -83,13 +90,20 @@ function createFakeTimers() {
   }
 }
 
-function setup() {
+interface SetupOptions {
+  discover?: (signal?: AbortSignal) => Promise<readonly string[] | undefined>
+  pollMs?: number
+}
+
+function setup(options: SetupOptions = {}) {
   const timers = createFakeTimers()
   const children: FakeChild[] = []
   const errors: unknown[] = []
   const manager = createInhibitorManager({
     graceMs: GRACE,
+    pollMs: options.pollMs ?? POLL,
     timers: timers.clock,
+    discover: options.discover,
     onError: (error) => errors.push(error),
     spawn: () => {
       const child = createFakeChild()
@@ -444,5 +458,119 @@ describe("createInhibitorManager", () => {
 
     manager.handleEvent(started("ses_b"))
     expect(children).toHaveLength(2)
+  })
+})
+
+describe("active session discovery", () => {
+  test("starts caffeinate for sessions already active when subscribing", async () => {
+    const { manager, timers, children } = setup({ discover: async () => ["ses_a"] })
+    manager.subscribe()
+    await flush()
+    expect(children).toHaveLength(1)
+    expect(children[0].killed).toBe(0)
+
+    manager.handleEvent(finished("session.execution.succeeded", "ses_a"))
+    timers.advance(GRACE)
+    expect(children[0].killed).toBe(1)
+  })
+
+  test("replaces tracked sessions with the discovered snapshot when no events raced", async () => {
+    let active: readonly string[] = ["ses_a"]
+    const { manager, timers, children } = setup({ discover: async () => active })
+    manager.subscribe()
+    await flush()
+    expect(children).toHaveLength(1)
+
+    active = []
+    timers.advance(POLL)
+    await flush()
+    timers.advance(GRACE)
+    expect(children[0].killed).toBe(1)
+  })
+
+  test("does not drop a session started while discovery was in flight", async () => {
+    let calls = 0
+    let resolveFirst: ((ids: readonly string[] | undefined) => void) | undefined
+    const { manager, timers, children } = setup({
+      discover: () => {
+        calls += 1
+        if (calls === 1) {
+          return new Promise((resolve) => {
+            resolveFirst = resolve
+          })
+        }
+        return Promise.resolve([])
+      },
+    })
+    manager.subscribe()
+    manager.handleEvent(started("ses_b"))
+    expect(children).toHaveLength(1)
+
+    resolveFirst?.([])
+    await flush()
+    timers.advance(GRACE)
+    expect(children[0].killed).toBe(0)
+
+    // The next poll has no racing events, so the empty snapshot wins.
+    timers.advance(POLL)
+    await flush()
+    timers.advance(GRACE)
+    expect(children[0].killed).toBe(1)
+  })
+
+  test("keeps polling while subscribed and stops when the last subscriber leaves", async () => {
+    let calls = 0
+    const { manager, timers } = setup({
+      discover: async () => {
+        calls += 1
+        return []
+      },
+    })
+    const unsubscribe = manager.subscribe()
+    await flush()
+    expect(calls).toBe(1)
+
+    timers.advance(POLL)
+    await flush()
+    expect(calls).toBe(2)
+
+    unsubscribe()
+    timers.advance(POLL * 5)
+    await flush()
+    expect(calls).toBe(2)
+
+    manager.subscribe()
+    await flush()
+    expect(calls).toBe(3)
+  })
+
+  test("keeps working from events when discovery fails", async () => {
+    const { manager, children, errors } = setup({
+      discover: async () => {
+        throw new Error("service unavailable")
+      },
+    })
+    manager.subscribe()
+    await flush()
+    manager.handleEvent(started("ses_a"))
+    expect(children).toHaveLength(1)
+    expect(errors).toHaveLength(0)
+  })
+
+  test("replaces a stopped inhibitor on a later poll while work is still active", async () => {
+    const { manager, timers, children } = setup({ discover: async () => ["ses_a"] })
+    manager.subscribe()
+    await flush()
+    expect(children).toHaveLength(1)
+
+    children[0].emit("exit")
+    timers.advance(POLL)
+    await flush()
+    expect(children).toHaveLength(2)
+    expect(children[1].killed).toBe(0)
+
+    manager.handleEvent(finished("session.execution.succeeded", "ses_a"))
+    timers.advance(GRACE)
+    expect(children[1].killed).toBe(1)
   })
 })

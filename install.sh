@@ -18,7 +18,7 @@
 set -eu
 
 PLUGIN_ID="session-caffeinate"
-PLUGIN_FILES="index.ts inhibitor.ts manager.ts tracker.ts"
+PLUGIN_FILES="index.ts inhibitor.ts manager.ts service.ts tracker.ts"
 DEFAULT_RELEASE_URL="https://github.com/henrygraesberg/opencode-caffeinate/releases/latest/download/session-caffeinate.tar.gz"
 RELEASE_URL="${OPENCODE_CAFFEINATE_RELEASE_URL:-$DEFAULT_RELEASE_URL}"
 CONFIG_DIR="${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode}"

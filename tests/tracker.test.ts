@@ -144,4 +144,22 @@ describe("createActivityTracker", () => {
     expect(tracker.sessionCount).toBe(0)
     expect(tracker.jobCount).toBe(0)
   })
+
+  test("merges and replaces sessions from discovery snapshots without touching jobs", () => {
+    const tracker = createActivityTracker()
+    tracker.apply({ type: "job.updated", jobID: "sh_1", running: true })
+    tracker.apply(started("ses_a"))
+
+    tracker.addSessions(["ses_b"])
+    expect(tracker.sessionCount).toBe(2)
+    expect(tracker.active).toBe(true)
+
+    tracker.replaceSessions(["ses_c"])
+    expect(tracker.sessionCount).toBe(1)
+    expect(tracker.jobCount).toBe(1)
+
+    tracker.replaceSessions([])
+    expect(tracker.sessionCount).toBe(0)
+    expect(tracker.active).toBe(true)
+  })
 })

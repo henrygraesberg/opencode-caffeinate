@@ -53,6 +53,7 @@ All installers put the plugin in `~/.config/opencode/plugins/session-caffeinate/
 - Keeps running while background jobs are still running (`experimental.job.updated` with status `running`), such as background shells, subagents, and image or video jobs.
 - Stops about 1.5 seconds after the last session execution and background job finish.
 - Runs one inhibitor per OpenCode server process, shared by all locations.
+- Reconciles against OpenCode's active session list when loaded and every 15 seconds, so a plugin reload or an install during an already-running task starts protection immediately.
 - Does not block display sleep on any platform.
 - Ties the inhibitor to the OpenCode server process, so the request is released if OpenCode exits without running cleanup.
 - Plugin reloads keep the running inhibitor, tracked state, and the old event stream alive briefly (1.5 second grace period) so no events are lost while the replacement instance connects.

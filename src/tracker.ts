@@ -39,6 +39,8 @@ export function toActivityEvent(event: CaffeinateEvent): ActivityEvent | undefin
 
 export interface ActivityTracker {
   apply(event: ActivityEvent): void
+  addSessions(sessionIDs: Iterable<string>): void
+  replaceSessions(sessionIDs: Iterable<string>): void
   readonly active: boolean
   readonly sessionCount: number
   readonly jobCount: number
@@ -62,6 +64,13 @@ export function createActivityTracker(): ActivityTracker {
           else jobs.delete(event.jobID)
           break
       }
+    },
+    addSessions(sessionIDs) {
+      for (const sessionID of sessionIDs) sessions.add(sessionID)
+    },
+    replaceSessions(sessionIDs) {
+      sessions.clear()
+      for (const sessionID of sessionIDs) sessions.add(sessionID)
     },
     get active() {
       return sessions.size > 0 || jobs.size > 0
