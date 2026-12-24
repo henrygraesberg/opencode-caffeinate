@@ -26,6 +26,23 @@ export function inhibitorCommand(platform: NodeJS.Platform, serverPid: number): 
         command: "/usr/bin/caffeinate",
         args: ["-i", "-m", "-s", "-w", String(serverPid)],
       }
+    case "linux":
+      // systemd-inhibit holds the lock while its command runs, releases it when
+      // the command exits, and signals the command when systemd-inhibit exits.
+      // The shell loop ends shortly after the OpenCode server exits so a crashed
+      // server does not leak the lock.
+      return {
+        command: "systemd-inhibit",
+        args: [
+          "--what=idle:sleep",
+          "--who=opencode",
+          "--why=OpenCode session is running",
+          "--mode=block",
+          "sh",
+          "-c",
+          `while kill -0 ${serverPid} 2>/dev/null; do sleep 5; done`,
+        ],
+      }
     default:
       return undefined
   }
