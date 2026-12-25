@@ -1,104 +1,152 @@
 import { describe, expect, test } from "bun:test"
-import { notifyUpdateIfAvailable } from "../src/tui-update.ts"
+import { offerUpdate, type UpdateInfo } from "../src/tui-update.ts"
 
-describe("notifyUpdateIfAvailable", () => {
-  test("shows an alert when an update is available", async () => {
-    const alerts: { title: string; message: string }[] = []
-    const shown = await notifyUpdateIfAvailable({
-      rpc: {
-        status: async () => ({
-          available: true,
-          current: "0.3.0",
-          latest: "0.4.0",
-          releaseUrl: "https://example.test/release",
-        }),
-      },
+const available = {
+  available: true,
+  current: "0.3.0",
+  latest: "0.4.0",
+  releaseUrl: "https://example.test/release",
+}
+
+describe("offerUpdate", () => {
+  test("asks for confirmation and runs the updater when accepted", async () => {
+    const prompts: { title: string; message: string }[] = []
+    const updates: UpdateInfo[] = []
+    const outcome = await offerUpdate({
+      rpc: { status: async () => available },
       location: { directory: "/tmp" },
-      alert: (title, message) => {
-        alerts.push({ title, message })
+      confirm: async (title, message) => {
+        prompts.push({ title, message })
+        return true
+      },
+      update: async (info) => {
+        updates.push(info)
       },
     })
-    expect(shown).toBe(true)
-    expect(alerts).toHaveLength(1)
-    expect(alerts[0].title).toContain("Update")
-    expect(alerts[0].message).toContain("v0.4.0")
-    expect(alerts[0].message).toContain("v0.3.0")
-    expect(alerts[0].message).toContain("npx --yes github:henrygraesberg/opencode-caffeinate")
-    expect(alerts[0].message).toContain("https://example.test/release")
+
+    expect(outcome).toBe("updated")
+    expect(prompts).toHaveLength(1)
+    expect(prompts[0].title).toContain("Update")
+    expect(prompts[0].message).toContain("v0.4.0")
+    expect(prompts[0].message).toContain("v0.3.0")
+    expect(prompts[0].message).toContain("Update now?")
+    expect(updates).toEqual([
+      { current: "0.3.0", latest: "0.4.0", releaseUrl: "https://example.test/release" },
+    ])
+  })
+
+  test.each([false, undefined])("does nothing when the user declines (%s)", async (answer) => {
+    let updated = false
+    const outcome = await offerUpdate({
+      rpc: { status: async () => available },
+      confirm: async () => answer,
+      update: async () => {
+        updated = true
+      },
+    })
+    expect(outcome).toBe("declined")
+    expect(updated).toBe(false)
   })
 
   test("does nothing when no update is available", async () => {
-    let alerted = false
-    const shown = await notifyUpdateIfAvailable({
+    let prompted = false
+    const outcome = await offerUpdate({
       rpc: { status: async () => ({ available: false, current: "0.3.0" }) },
-      alert: () => {
-        alerted = true
+      confirm: async () => {
+        prompted = true
+        return true
       },
+      update: async () => {},
     })
-    expect(shown).toBe(false)
-    expect(alerted).toBe(false)
+    expect(outcome).toBe("no-update")
+    expect(prompted).toBe(false)
   })
 
-  test("retries transient RPC failures before giving up", async () => {
+  test("retries transient RPC failures before asking", async () => {
     let calls = 0
-    const alerts: string[] = []
-    const shown = await notifyUpdateIfAvailable({
+    const outcome = await offerUpdate({
       rpc: {
         status: async () => {
           calls += 1
           if (calls < 3) throw new Error("rpc unavailable")
-          return { available: true, current: "0.3.0", latest: "0.4.0" }
+          return available
         },
       },
-      alert: (_title, message) => {
-        alerts.push(message)
-      },
+      confirm: async () => true,
+      update: async () => {},
       retryDelayMs: 0,
       maxAttempts: 5,
     })
-    expect(shown).toBe(true)
+    expect(outcome).toBe("updated")
     expect(calls).toBe(3)
-    expect(alerts).toHaveLength(1)
   })
 
-  test("returns false without alerting when all RPC attempts fail", async () => {
+  test("returns no-update without prompting when all RPC attempts fail", async () => {
     let calls = 0
-    let alerted = false
-    const shown = await notifyUpdateIfAvailable({
+    let prompted = false
+    const outcome = await offerUpdate({
       rpc: {
         status: async () => {
           calls += 1
           throw new Error("rpc unavailable")
         },
       },
-      alert: () => {
-        alerted = true
+      confirm: async () => {
+        prompted = true
+        return true
       },
+      update: async () => {},
       retryDelayMs: 0,
       maxAttempts: 3,
     })
-    expect(shown).toBe(false)
+    expect(outcome).toBe("no-update")
     expect(calls).toBe(3)
-    expect(alerted).toBe(false)
+    expect(prompted).toBe(false)
   })
 
-  test("ignores malformed status payloads and alert failures", async () => {
-    expect(
-      await notifyUpdateIfAvailable({
-        rpc: { status: async () => ({ available: true, current: "0.3.0" }) },
-        alert: () => {
-          throw new Error("should not be called")
-        },
-      }),
-    ).toBe(false)
+  test("ignores malformed status payloads", async () => {
+    for (const status of [
+      { available: true, current: "0.3.0" },
+      { available: true, latest: "0.4.0" },
+      null,
+      "nope",
+    ]) {
+      const outcome = await offerUpdate({
+        rpc: { status: async () => status },
+        confirm: async () => true,
+        update: async () => {},
+      })
+      expect(outcome).toBe("no-update")
+    }
+  })
 
-    expect(
-      await notifyUpdateIfAvailable({
-        rpc: { status: async () => ({ available: true, current: "0.3.0", latest: "0.4.0" }) },
-        alert: () => {
-          throw new Error("dialog failed")
-        },
-      }),
-    ).toBe(false)
+  test("reports updater failures through onUpdateError", async () => {
+    const errors: unknown[] = []
+    const failure = new Error("download failed")
+    const outcome = await offerUpdate({
+      rpc: { status: async () => available },
+      confirm: async () => true,
+      update: async () => {
+        throw failure
+      },
+      onUpdateError: (error) => errors.push(error),
+    })
+    expect(outcome).toBe("failed")
+    expect(errors).toEqual([failure])
+  })
+
+  test("treats a failing confirmation dialog as declined", async () => {
+    let updated = false
+    const outcome = await offerUpdate({
+      rpc: { status: async () => available },
+      confirm: async () => {
+        throw new Error("dialog closed")
+      },
+      update: async () => {
+        updated = true
+      },
+    })
+    expect(outcome).toBe("declined")
+    expect(updated).toBe(false)
   })
 })

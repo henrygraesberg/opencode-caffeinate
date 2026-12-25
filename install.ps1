@@ -36,6 +36,7 @@ $PluginFiles = @(
     "tui.ts",
     "tui-update.ts",
     "update.ts",
+    "updater.ts",
     "version.ts"
 )
 $DefaultReleaseUrl = "https://github.com/henrygraesberg/opencode-caffeinate/releases/latest/download/session-caffeinate.tar.gz"

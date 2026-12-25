@@ -15,7 +15,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 const PLUGIN_ID = "session-caffeinate"
-const PLUGIN_FILES = ["index.ts", "inhibitor.ts", "manager.ts", "rpc.ts", "service.ts", "tracker.ts", "tui.ts", "tui-update.ts", "update.ts", "version.ts"]
+const PLUGIN_FILES = ["index.ts", "inhibitor.ts", "manager.ts", "rpc.ts", "service.ts", "tracker.ts", "tui.ts", "tui-update.ts", "update.ts", "updater.ts", "version.ts"]
 const SOURCE_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), "src")
 const CONFIG_DIR =
   process.env.OPENCODE_CONFIG_DIR ||

@@ -1,16 +1,26 @@
-import { updateNoticeMessage } from "./update.ts"
+import { updatePromptMessage } from "./update.ts"
 
 export interface UpdateRpcClient {
   status(input: any, options?: any): Promise<unknown>
 }
 
-export interface UpdateNoticeOptions {
+export interface UpdateInfo {
+  current: string
+  latest: string
+  releaseUrl?: string
+}
+
+export interface OfferUpdateOptions {
   rpc: UpdateRpcClient
   location?: unknown
-  alert: (title: string, message: string) => Promise<void> | void
+  confirm: (title: string, message: string) => Promise<boolean | undefined>
+  update: (update: UpdateInfo) => Promise<void>
+  onUpdateError?: (error: unknown) => void
   retryDelayMs?: number
   maxAttempts?: number
 }
+
+export type OfferUpdateResult = "no-update" | "declined" | "updated" | "failed"
 
 const RETRY_DELAY_MS = 250
 const MAX_ATTEMPTS = 20
@@ -29,8 +39,8 @@ function sleep(ms: number): Promise<void> {
   })
 }
 
-export async function notifyUpdateIfAvailable(options: UpdateNoticeOptions): Promise<boolean> {
-  const { rpc, location, alert } = options
+export async function offerUpdate(options: OfferUpdateOptions): Promise<OfferUpdateResult> {
+  const { rpc, location, confirm, update } = options
   const retryDelayMs = options.retryDelayMs ?? RETRY_DELAY_MS
   const maxAttempts = options.maxAttempts ?? MAX_ATTEMPTS
 
@@ -43,14 +53,25 @@ export async function notifyUpdateIfAvailable(options: UpdateNoticeOptions): Pro
       if (attempt + 1 < maxAttempts) await sleep(retryDelayMs)
     }
   }
-  if (!status || status.available !== true) return false
-  if (typeof status.current !== "string" || typeof status.latest !== "string") return false
+  if (!status || status.available !== true) return "no-update"
+  if (typeof status.current !== "string" || typeof status.latest !== "string") return "no-update"
 
   const releaseUrl = typeof status.releaseUrl === "string" ? status.releaseUrl : undefined
+  const info: UpdateInfo = { current: status.current, latest: status.latest, releaseUrl }
+
+  let confirmed: boolean | undefined
   try {
-    await alert("Update session-caffeinate?", updateNoticeMessage({ current: status.current, latest: status.latest, releaseUrl }))
-    return true
+    confirmed = await confirm("Update session-caffeinate?", updatePromptMessage(info))
   } catch {
-    return false
+    return "declined"
+  }
+  if (confirmed !== true) return "declined"
+
+  try {
+    await update(info)
+    return "updated"
+  } catch (error) {
+    options.onUpdateError?.(error)
+    return "failed"
   }
 }

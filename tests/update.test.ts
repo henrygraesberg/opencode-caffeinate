@@ -5,7 +5,7 @@ import {
   isNewerVersion,
   parseVersion,
   RELEASES_URL,
-  updateNoticeMessage,
+  updatePromptMessage,
   type FetchLike,
 } from "../src/update.ts"
 
@@ -129,21 +129,22 @@ describe("createUpdateChecker", () => {
   })
 })
 
-describe("updateNoticeMessage", () => {
-  test("includes versions, install command, and release link", () => {
-    const message = updateNoticeMessage({
+describe("updatePromptMessage", () => {
+  test("includes versions, what the updater does, and release link", () => {
+    const message = updatePromptMessage({
       current: "0.3.0",
       latest: "0.4.0",
       releaseUrl: "https://example.test/release",
     })
     expect(message).toContain("v0.4.0")
     expect(message).toContain("v0.3.0")
-    expect(message).toContain("npx --yes github:henrygraesberg/opencode-caffeinate")
+    expect(message).toContain("Update now?")
+    expect(message).toContain("plugin files will be replaced")
     expect(message).toContain("https://example.test/release")
   })
 
   test("omits the release link when none is given", () => {
-    const message = updateNoticeMessage({ current: "0.3.0", latest: "0.4.0" })
+    const message = updatePromptMessage({ current: "0.3.0", latest: "0.4.0" })
     expect(message).not.toContain("Release notes:")
   })
 })

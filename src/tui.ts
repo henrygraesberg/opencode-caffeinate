@@ -1,16 +1,54 @@
+import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { Plugin } from "@opencode/plugin/tui"
 import { UpdateRpc } from "./rpc.ts"
-import { notifyUpdateIfAvailable } from "./tui-update.ts"
+import { offerUpdate } from "./tui-update.ts"
+import { applyUpdate } from "./updater.ts"
+
+const INSTALL_DIR = path.dirname(fileURLToPath(import.meta.url))
+
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
+}
 
 export default Plugin.define({
   id: "session-caffeinate.tui",
   async setup(context) {
     const rpc = context.client.rpc(UpdateRpc)
     const location = context.location ?? context.data.location.default()
-    void notifyUpdateIfAvailable({
+    void offerUpdate({
       rpc,
       location,
-      alert: (title, message) => context.ui.dialog.alert({ title, message }),
+      confirm: (title, message) =>
+        context.ui.dialog.confirm({
+          title,
+          message,
+          label: { confirm: "Update now", cancel: "Later" },
+        }),
+      update: async (update) => {
+        context.ui.toast.show({
+          title: "session-caffeinate",
+          message: `Updating to v${update.latest}...`,
+          variant: "info",
+        })
+        const result = await applyUpdate({
+          expectedVersion: update.latest,
+          installDir: INSTALL_DIR,
+        })
+        context.ui.toast.show({
+          title: "session-caffeinate",
+          message: `Updated to v${result.version}. Reloading plugin files.`,
+          variant: "success",
+        })
+      },
+      onUpdateError: (error) => {
+        context.ui.toast.show({
+          title: "session-caffeinate",
+          message: `Update failed: ${errorMessage(error)}`,
+          variant: "error",
+          duration: 8000,
+        })
+      },
     }).catch(() => {})
   },
 })

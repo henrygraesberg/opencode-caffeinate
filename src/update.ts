@@ -104,12 +104,11 @@ export async function updateStatus(): Promise<UpdateStatus> {
   }
 }
 
-export function updateNoticeMessage(update: { current: string; latest: string; releaseUrl?: string }): string {
+export function updatePromptMessage(update: { current: string; latest: string; releaseUrl?: string }): string {
   const lines = [
     `session-caffeinate v${update.latest} is available (installed: v${update.current}).`,
     "",
-    "Update with:",
-    "npx --yes github:henrygraesberg/opencode-caffeinate",
+    "Update now? The installed plugin files will be replaced and the plugin reloaded.",
   ]
   if (update.releaseUrl) lines.push("", `Release notes: ${update.releaseUrl}`)
   return lines.join("\n")

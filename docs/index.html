@@ -101,7 +101,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1</code></pre>
         <ul>
           <li>Display sleep is not blocked. Closing the lid or sleeping manually still puts the machine to sleep, and macOS's <code>-s</code> flag only applies on AC power.</li>
           <li>The inhibitor is tied to the OpenCode server process, so the request is released if OpenCode exits without running cleanup.</li>
-          <li>Once per server process, the plugin checks GitHub for a newer release and shows an update prompt when the TUI starts.</li>
+          <li>Once per server process, the plugin checks GitHub for a newer release and shows an update dialog when the TUI starts. Confirming replaces the installed plugin files from the release asset.</li>
           <li>If the helper cannot start, the error is logged and the plugin continues without sleep inhibition.</li>
         </ul>
       </section>
