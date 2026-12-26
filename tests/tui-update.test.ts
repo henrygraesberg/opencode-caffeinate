@@ -30,9 +30,7 @@ describe("offerUpdate", () => {
     expect(prompts[0].message).toContain("v0.4.0")
     expect(prompts[0].message).toContain("v0.3.0")
     expect(prompts[0].message).toContain("Update now?")
-    expect(updates).toEqual([
-      { current: "0.3.0", latest: "0.4.0", releaseUrl: "https://example.test/release" },
-    ])
+    expect(updates).toEqual([{ current: "0.3.0", latest: "0.4.0", releaseUrl: "https://example.test/release" }])
   })
 
   test.each([false, undefined])("does nothing when the user declines (%s)", async (answer) => {
@@ -105,12 +103,7 @@ describe("offerUpdate", () => {
   })
 
   test("ignores malformed status payloads", async () => {
-    for (const status of [
-      { available: true, current: "0.3.0" },
-      { available: true, latest: "0.4.0" },
-      null,
-      "nope",
-    ]) {
+    for (const status of [{ available: true, current: "0.3.0" }, { available: true, latest: "0.4.0" }, null, "nope"]) {
       const outcome = await offerUpdate({
         rpc: { status: async () => status },
         confirm: async () => true,

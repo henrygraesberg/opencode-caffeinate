@@ -27,15 +27,17 @@ describe("toActivityEvent", () => {
     })
   })
 
-  test.each(["session.execution.succeeded", "session.execution.failed", "session.execution.interrupted", "session.deleted"] as const)(
-    "maps %s to session.finished",
-    (type) => {
-      expect(toActivityEvent(sessionEvent(type, "ses_b"))).toEqual({
-        type: "session.finished",
-        sessionID: "ses_b",
-      })
-    },
-  )
+  test.each([
+    "session.execution.succeeded",
+    "session.execution.failed",
+    "session.execution.interrupted",
+    "session.deleted",
+  ] as const)("maps %s to session.finished", (type) => {
+    expect(toActivityEvent(sessionEvent(type, "ses_b"))).toEqual({
+      type: "session.finished",
+      sessionID: "ses_b",
+    })
+  })
 
   test("maps a running job update to job.updated running", () => {
     expect(toActivityEvent(jobEvent("sh_1", "running"))).toEqual({

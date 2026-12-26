@@ -17,7 +17,11 @@ const started = (sessionID: string): CaffeinateEvent => ({
   data: { sessionID },
 })
 const finished = (
-  type: "session.execution.succeeded" | "session.execution.failed" | "session.execution.interrupted" | "session.deleted",
+  type:
+    | "session.execution.succeeded"
+    | "session.execution.failed"
+    | "session.execution.interrupted"
+    | "session.deleted",
   sessionID: string,
 ): CaffeinateEvent => ({ type, data: { sessionID } })
 const job = (id: string, status: string): CaffeinateEvent => ({
@@ -32,7 +36,7 @@ interface FakeChild extends InhibitorChild {
 }
 
 function createFakeChild(): FakeChild {
-  const listeners = new Map<string, ((...args: any[]) => void)[]>()
+  const listeners = new Map<string, ((...args: unknown[]) => void)[]>()
   const child: FakeChild = {
     killed: 0,
     unrefed: false,

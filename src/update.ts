@@ -5,8 +5,7 @@
 
 import { PLUGIN_VERSION } from "./version.ts"
 
-export const LATEST_RELEASE_API_URL =
-  "https://api.github.com/repos/henrygraesberg/opencode-caffeinate/releases/latest"
+export const LATEST_RELEASE_API_URL = "https://api.github.com/repos/henrygraesberg/opencode-caffeinate/releases/latest"
 export const RELEASES_URL = "https://github.com/henrygraesberg/opencode-caffeinate/releases/latest"
 
 export interface UpdateAvailable {
@@ -89,8 +88,12 @@ const UPDATE_CHECK_KEY = Symbol.for("opencode.session-caffeinate.update-check.v1
 
 export function getUpdateCheck(): Promise<UpdateAvailable | undefined> {
   const holder = globalThis as unknown as Record<symbol, (() => Promise<UpdateAvailable | undefined>) | undefined>
-  holder[UPDATE_CHECK_KEY] ??= createUpdateChecker()
-  return holder[UPDATE_CHECK_KEY]!()
+  let checker = holder[UPDATE_CHECK_KEY]
+  if (!checker) {
+    checker = createUpdateChecker()
+    holder[UPDATE_CHECK_KEY] = checker
+  }
+  return checker()
 }
 
 export async function updateStatus(): Promise<UpdateStatus> {

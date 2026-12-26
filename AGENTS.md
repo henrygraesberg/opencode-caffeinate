@@ -28,11 +28,14 @@ Guidance for AI agents maintaining this repository.
 
 ```sh
 bun install
-bun test
+bun run format
+bun run format:check
+bun run lint
 bun run typecheck
+bun test
 ```
 
-Run all three before committing. Source imports use relative paths with `.ts` extensions (`./manager.ts`; from tests `../src/manager.ts`). Keep platform-specific logic in `src/inhibitor.ts` and keep the platform command builders pure so they can be unit tested.
+Run all of these before committing. GitHub Actions runs formatting, lint, typecheck, and tests on every push and pull request (`.github/workflows/ci.yml`); these checks do not create releases. Source imports use relative paths with `.ts` extensions (`./manager.ts`; from tests `../src/manager.ts`). Keep platform-specific logic in `src/inhibitor.ts` and keep the platform command builders pure so they can be unit tested.
 
 ## Commits and AI attribution
 

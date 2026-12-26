@@ -3,13 +3,7 @@ import { execFileSync } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import {
-  applyUpdate,
-  parseStagedVersion,
-  PLUGIN_FILES,
-  RELEASE_ASSET_URL,
-  type UpdateFetch,
-} from "../src/updater.ts"
+import { applyUpdate, parseStagedVersion, PLUGIN_FILES, RELEASE_ASSET_URL, type UpdateFetch } from "../src/updater.ts"
 
 function tempDir() {
   return mkdtempSync(path.join(os.tmpdir(), "session-caffeinate-updater-test-"))
@@ -18,7 +12,8 @@ function tempDir() {
 function releaseFiles(version = "0.4.0", overrides: Record<string, string | undefined> = {}) {
   const files: Record<string, string> = {}
   for (const file of PLUGIN_FILES) {
-    files[file] = file === "version.ts" ? `export const PLUGIN_VERSION = "${version}"\n` : `// release ${version}: ${file}\n`
+    files[file] =
+      file === "version.ts" ? `export const PLUGIN_VERSION = "${version}"\n` : `// release ${version}: ${file}\n`
   }
   for (const [file, content] of Object.entries(overrides)) {
     if (content === undefined) delete files[file]

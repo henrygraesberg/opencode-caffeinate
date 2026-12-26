@@ -7,7 +7,7 @@ import { spawn } from "node:child_process"
 export interface InhibitorChild {
   kill(signal?: NodeJS.Signals | number): unknown
   unref?(): void
-  once?(event: "exit" | "error", listener: (...args: any[]) => void): unknown
+  once?(event: "exit" | "error", listener: (...args: unknown[]) => void): unknown
 }
 
 export interface InhibitorCommand {

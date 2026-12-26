@@ -1,7 +1,7 @@
 import { updatePromptMessage } from "./update.ts"
 
 export interface UpdateRpcClient {
-  status(input: any, options?: any): Promise<unknown>
+  status(input: object, options?: { location?: unknown }): Promise<unknown>
 }
 
 export interface UpdateInfo {
@@ -53,7 +53,7 @@ export async function offerUpdate(options: OfferUpdateOptions): Promise<OfferUpd
       if (attempt + 1 < maxAttempts) await sleep(retryDelayMs)
     }
   }
-  if (!status || status.available !== true) return "no-update"
+  if (status?.available !== true) return "no-update"
   if (typeof status.current !== "string" || typeof status.latest !== "string") return "no-update"
 
   const releaseUrl = typeof status.releaseUrl === "string" ? status.releaseUrl : undefined

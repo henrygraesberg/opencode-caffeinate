@@ -13,10 +13,7 @@ export interface ServiceInfo {
   password?: string
 }
 
-export function defaultServiceInfoPath(
-  env: NodeJS.ProcessEnv = process.env,
-  home: string = os.homedir(),
-): string {
+export function defaultServiceInfoPath(env: NodeJS.ProcessEnv = process.env, home: string = os.homedir()): string {
   const stateDir = env.XDG_STATE_HOME
     ? path.join(env.XDG_STATE_HOME, "opencode")
     : path.join(home, ".local", "state", "opencode")
@@ -34,7 +31,9 @@ export function parseServiceInfo(value: unknown): ServiceInfo | undefined {
   }
 }
 
-export async function loadServiceInfo(servicePath: string = defaultServiceInfoPath()): Promise<ServiceInfo | undefined> {
+export async function loadServiceInfo(
+  servicePath: string = defaultServiceInfoPath(),
+): Promise<ServiceInfo | undefined> {
   try {
     return parseServiceInfo(JSON.parse(await readFile(servicePath, "utf8")))
   } catch {

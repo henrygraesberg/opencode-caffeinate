@@ -18,12 +18,16 @@
   ],
   "scripts": {
     "test": "bun test",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "biome lint --error-on-warnings .",
+    "format": "biome format --write .",
+    "format:check": "biome format ."
   },
   "dependencies": {
     "@opencode/plugin": "^2.6.7"
   },
   "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
     "@types/bun": "^1.5.0",
     "typescript": "^7.1.2"
   }

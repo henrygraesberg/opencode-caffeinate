@@ -118,8 +118,11 @@ All installers put the plugin in `~/.config/opencode/plugins/session-caffeinate/
 
 ```sh
 bun install
-bun test
+bun run format
+bun run format:check
+bun run lint
 bun run typecheck
+bun test
 ```
 
 See [AGENTS.md](AGENTS.md) for commit attribution and release steps.
