@@ -35,33 +35,33 @@
         <p class="lead">An OpenCode V2 plugin that starts a sleep inhibitor while sessions are working and releases it once the work finishes. Works on macOS, Linux, and Windows.</p>
       </section>
 
-      <section id="install" aria-labelledby="install-title">
+      <section id="install" aria-labelledby="install-title" data-install>
         <h2 id="install-title">Install</h2>
-        <p>Run one of these. Each copies the plugin into OpenCode's global plugins folder as <code>session-caffeinate</code>, where it is discovered automatically.</p>
+        <p>Choose your OS and install method. Each command copies the plugin into OpenCode's global plugins folder as <code>session-caffeinate</code>, where it is discovered automatically.</p>
+
+        <div class="install-controls" data-install-controls hidden>
+          <div class="field">
+            <label class="field-label" for="install-os">Operating system</label>
+            <select id="install-os">
+              <option value="macos">macOS</option>
+              <option value="linux">Linux</option>
+              <option value="windows">Windows</option>
+            </select>
+          </div>
+          <div class="field">
+            <label class="field-label" for="install-method">Method</label>
+            <select id="install-method">
+              <option value="npx">npx</option>
+            </select>
+          </div>
+        </div>
 
         <div class="install-option">
           <div class="command-label">
-            <span><strong>npx</strong> <span class="meta">requires Node.js</span></span>
+            <span><strong data-install-method>npx</strong> <span class="meta" data-install-meta>recommended, requires Node.js</span></span>
             <button class="copy-button" type="button" data-copy="npx --yes github:henrygraesberg/opencode-caffeinate" data-copy-name="npx install command" aria-label="Copy npx install command"><span class="copy-label">Copy</span></button>
           </div>
-          <pre><code>npx --yes github:henrygraesberg/opencode-caffeinate</code></pre>
-        </div>
-
-        <div class="install-option">
-          <div class="command-label">
-            <span><strong>PowerShell</strong> <span class="meta">Windows</span></span>
-            <button class="copy-button" type="button" data-copy="Invoke-WebRequest -Uri https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.ps1 -OutFile install.ps1&#10;powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1" data-copy-name="PowerShell install commands" aria-label="Copy PowerShell install commands"><span class="copy-label">Copy</span></button>
-          </div>
-          <pre><code>Invoke-WebRequest -Uri https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.ps1 -OutFile install.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1</code></pre>
-        </div>
-
-        <div class="install-option">
-          <div class="command-label">
-            <span><strong>curl</strong> <span class="meta">macOS, Linux, Git Bash, WSL</span></span>
-            <button class="copy-button" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.sh | sh" data-copy-name="curl install command" aria-label="Copy curl install command"><span class="copy-label">Copy</span></button>
-          </div>
-          <pre><code>curl -fsSL https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.sh | sh</code></pre>
+          <pre><code data-install-code>npx --yes github:henrygraesberg/opencode-caffeinate</code></pre>
         </div>
 
         <p class="note">Run an installer again to update. Uninstall commands and other options are in the <a href="https://github.com/henrygraesberg/opencode-caffeinate#install">README</a>.</p>

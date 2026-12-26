@@ -14,18 +14,13 @@ npx --yes github:henrygraesberg/opencode-caffeinate
 
 ### PowerShell (Windows)
 
-Windows PowerShell and `tar` (included with Windows 10 version 1803 and later). Downloads the PowerShell installer with `Invoke-WebRequest` and runs it; it installs the plugin files from the latest GitHub release:
-
-```powershell
-Invoke-WebRequest -Uri https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.ps1 -OutFile install.ps1
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
-```
-
-`Invoke-WebRequest` can be shortened to `iwr`. If you prefer a one-liner, `Invoke-RestMethod` (alias `irm`) can pipe the script to `Invoke-Expression` (alias `iex`):
+Windows PowerShell and `tar` (included with Windows 10 version 1803 and later). Downloads and runs the PowerShell installer, which installs the plugin files from the latest GitHub release:
 
 ```powershell
 Invoke-RestMethod https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.ps1 | Invoke-Expression
 ```
+
+`Invoke-RestMethod` can be shortened to `irm`, and `Invoke-Expression` to `iex`.
 
 ### curl
 
@@ -44,10 +39,11 @@ npx --yes github:henrygraesberg/opencode-caffeinate --uninstall
 curl -fsSL https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.sh | sh -s -- --uninstall
 ```
 
-With the PowerShell installer downloaded in the current directory:
+To uninstall with PowerShell without saving the script first:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
+$installer = [scriptblock]::Create((Invoke-RestMethod https://raw.githubusercontent.com/henrygraesberg/opencode-caffeinate/main/install.ps1))
+& $installer -Uninstall
 ```
 
 ### From a checkout

@@ -1,8 +1,8 @@
 # Install the session-caffeinate OpenCode plugin for the current user.
 #
 # From a repository checkout this copies the src files into the OpenCode
-# plugins directory. Run on its own, for example after downloading it with
-# Invoke-WebRequest, to install the plugin files from the latest GitHub
+# plugins directory. Run on its own, for example piped from the web with
+# Invoke-RestMethod, to install the plugin files from the latest GitHub
 # release.
 #
 # Usage:
@@ -71,7 +71,7 @@ Usage:
   .\install.ps1 -Help        show this help
 
 Run from a checkout to copy its src files. Run on its own, for example
-after downloading it with Invoke-WebRequest, to install the plugin files
+piped from the web with Invoke-RestMethod, to install the plugin files
 from the latest GitHub release.
 
 Options:

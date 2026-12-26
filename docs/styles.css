@@ -4,6 +4,8 @@
   --text: #171717;
   --muted: #555555;
   --border: #d6d6d6;
+  --field-bg: #ffffff;
+  --field-border: #7a7a7a;
   --inline-code-bg: #e8e8e8;
   --accent: #26784a;
   --accent-hover: #1f5e3b;
@@ -23,6 +25,8 @@
     --text: #ededed;
     --muted: #aaaaaa;
     --border: #333333;
+    --field-bg: #1c1c1c;
+    --field-border: #707070;
     --inline-code-bg: #262626;
     --accent: #68a357;
     --accent-hover: #a6b07e;
@@ -202,8 +206,44 @@ section p {
   margin: 0 0 1rem;
 }
 
-.install-option + .install-option {
-  margin-top: 1.1rem;
+.install-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.install-controls[hidden] {
+  display: none;
+}
+
+.field {
+  min-width: 0;
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+
+.field select {
+  width: 100%;
+  min-height: 2.35rem;
+  padding: 0.35rem 0.55rem;
+  border: 1px solid var(--field-border);
+  border-radius: 0.3rem;
+  background: var(--field-bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
+
+.field select:hover {
+  border-color: var(--muted);
 }
 
 .command-label {
@@ -367,6 +407,12 @@ li::marker {
 .footer-links a:hover {
   color: var(--text);
   text-decoration: underline;
+}
+
+@media (max-width: 22rem) {
+  .install-controls {
+    grid-template-columns: 1fr;
+  }
 }
 
 @media (max-width: 30rem) {
