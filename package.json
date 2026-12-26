@@ -1,6 +1,6 @@
 {
   "name": "opencode-caffeinate",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Let your computer sleep while no prompts are active, and keep it online while opencode jobs are running",
   "license": "MIT",
   "type": "module",

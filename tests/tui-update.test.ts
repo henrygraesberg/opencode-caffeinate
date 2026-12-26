@@ -1,11 +1,13 @@
 import { describe, expect, test } from "bun:test"
 import { offerUpdate, type UpdateInfo } from "../src/tui-update.ts"
 
+const sha256 = "c".repeat(64)
 const available = {
   available: true,
   current: "0.3.0",
   latest: "0.4.0",
   releaseUrl: "https://example.test/release",
+  sha256,
 }
 
 describe("offerUpdate", () => {
@@ -30,7 +32,7 @@ describe("offerUpdate", () => {
     expect(prompts[0].message).toContain("v0.4.0")
     expect(prompts[0].message).toContain("v0.3.0")
     expect(prompts[0].message).toContain("Update now?")
-    expect(updates).toEqual([{ current: "0.3.0", latest: "0.4.0", releaseUrl: "https://example.test/release" }])
+    expect(updates).toEqual([{ current: "0.3.0", latest: "0.4.0", releaseUrl: "https://example.test/release", sha256 }])
   })
 
   test.each([false, undefined])("does nothing when the user declines (%s)", async (answer) => {

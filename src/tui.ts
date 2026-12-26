@@ -31,8 +31,10 @@ export default Plugin.define({
           message: `Updating to v${update.latest}...`,
           variant: "info",
         })
+        if (!update.sha256) throw new Error("release notes do not include a SHA-256 hash for session-caffeinate.tar.gz")
         const result = await applyUpdate({
           expectedVersion: update.latest,
+          expectedSha256: update.sha256,
           installDir: INSTALL_DIR,
         })
         context.ui.toast.show({

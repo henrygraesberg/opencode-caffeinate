@@ -3,6 +3,7 @@ import {
   checkForUpdate,
   createUpdateChecker,
   isNewerVersion,
+  parseSha256FromReleaseBody,
   parseVersion,
   RELEASES_URL,
   updatePromptMessage,
@@ -23,6 +24,26 @@ function fakeFetch(body: unknown, options: { ok?: boolean } = {}) {
   }
   return { fetchImpl, calls }
 }
+
+describe("parseSha256FromReleaseBody", () => {
+  const hash = "a".repeat(64)
+
+  test("extracts the archive hash from the release notes body", () => {
+    const body = `## Changes\n\n- Something\n\n## SHA-256\n\n\`\`\`\n${hash}  session-caffeinate.tar.gz\n\`\`\`\n`
+    expect(parseSha256FromReleaseBody(body)).toBe(hash)
+  })
+
+  test("lowercases uppercase hashes and accepts any whitespace before the file name", () => {
+    expect(parseSha256FromReleaseBody(`${"A".repeat(64)}\tsession-caffeinate.tar.gz`)).toBe("a".repeat(64))
+  })
+
+  test("ignores missing, malformed, or unrelated hashes", () => {
+    expect(parseSha256FromReleaseBody(undefined)).toBeUndefined()
+    expect(parseSha256FromReleaseBody("no hash here")).toBeUndefined()
+    expect(parseSha256FromReleaseBody(`abc123  session-caffeinate.tar.gz`)).toBeUndefined()
+    expect(parseSha256FromReleaseBody(`${hash}  other-file.tar.gz`)).toBeUndefined()
+  })
+})
 
 describe("parseVersion", () => {
   test("parses v-prefixed and plain semver strings", () => {
@@ -73,6 +94,32 @@ describe("checkForUpdate", () => {
     expect(calls[0].headers.Accept).toBe("application/vnd.github+json")
     expect(calls[0].headers["User-Agent"]).toContain("0.3.0")
     expect(calls[0].signal).toBeDefined()
+  })
+
+  test("includes the archive SHA-256 hash from the release body when present", async () => {
+    const hash = "b".repeat(64)
+    const { fetchImpl } = fakeFetch({
+      tag_name: "v0.4.1",
+      html_url: "https://github.com/henrygraesberg/opencode-caffeinate/releases/tag/v0.4.1",
+      body: `## Changes\n\n- Fixed things\n\n## SHA-256\n\n\`\`\`\n${hash}  session-caffeinate.tar.gz\n\`\`\`\n`,
+    })
+    const update = await checkForUpdate({ current: "0.4.0", fetchImpl })
+    expect(update).toEqual({
+      current: "0.4.0",
+      latest: "0.4.1",
+      releaseUrl: "https://github.com/henrygraesberg/opencode-caffeinate/releases/tag/v0.4.1",
+      sha256: hash,
+    })
+  })
+
+  test("omits sha256 when the release body has no valid archive hash", async () => {
+    const { fetchImpl } = fakeFetch({
+      tag_name: "v0.4.1",
+      html_url: "https://github.com/henrygraesberg/opencode-caffeinate/releases/tag/v0.4.1",
+      body: "## Changes\n\n- No hash here\n",
+    })
+    const update = await checkForUpdate({ current: "0.4.0", fetchImpl })
+    expect(update?.sha256).toBeUndefined()
   })
 
   test("accepts tags without a v prefix and falls back to the releases URL", async () => {
@@ -139,7 +186,8 @@ describe("updatePromptMessage", () => {
     expect(message).toContain("v0.4.0")
     expect(message).toContain("v0.3.0")
     expect(message).toContain("Update now?")
-    expect(message).toContain("plugin files will be replaced")
+    expect(message).toContain("SHA-256 hash")
+    expect(message).toContain("plugin files are replaced")
     expect(message).toContain("https://example.test/release")
   })
 

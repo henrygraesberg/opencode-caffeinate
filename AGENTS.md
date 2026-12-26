@@ -60,8 +60,8 @@ Run all of these before committing. GitHub Actions runs formatting, lint, typech
 
 The upstream repository is `henrygraesberg/opencode-caffeinate`. Fork maintainers should update the repository slug wherever it is hardcoded:
 
-- `install.sh`: `DEFAULT_RELEASE_URL`.
-- `install.ps1`: `$DefaultReleaseUrl`.
+- `install.sh`: `DEFAULT_RELEASE_URL` and `DEFAULT_RELEASE_API_URL`.
+- `install.ps1`: `$DefaultReleaseUrl` and `$DefaultReleaseApiUrl`.
 - `install.mjs`: usage comments (the `npx` specifier comes from the user).
 - `src/updater.ts`: `RELEASE_ASSET_URL`.
 - `README.md`: install, uninstall, and raw script URLs.
@@ -76,31 +76,54 @@ Every new release must increment the `version` field in `package.json` (semver) 
 
 Release tags are `v<version>` from `package.json` (for example `v0.2.0`). Each GitHub release must include a `session-caffeinate.tar.gz` asset containing these files from `src/` at the archive root: `index.ts`, `inhibitor.ts`, `manager.ts`, `rpc.ts`, `service.ts`, `tracker.ts`, `tui.ts`, `tui-update.ts`, `update.ts`, `updater.ts`, and `version.ts`. `install.sh`, `install.ps1`, and the in-plugin auto-updater (`src/updater.ts`) download the asset from `/releases/latest/download/session-caffeinate.tar.gz`, so keep the asset name and file layout stable. They can be pointed at another URL with `--release-url` or `-ReleaseUrl`, or `OPENCODE_CAFFEINATE_RELEASE_URL`.
 
+Each release description must contain both:
+
+- A concise bullet-point changelog under `## Changes` describing the user-visible changes (not the raw commit history between releases).
+- A `## SHA-256` section with the archive hash in a fenced block as `<64-hex>  session-caffeinate.tar.gz`.
+
+`install.sh`, `install.ps1`, and `src/updater.ts` parse that hash from the release description/metadata and refuse to unpack an archive whose SHA-256 does not match. Do not use `--generate-notes` as the release body.
+
 Release steps:
 
-1. Bump `version` in `package.json` and commit the change.
-2. Run `bun test` and `bun run typecheck`.
+1. Bump `version` in `package.json` and `PLUGIN_VERSION` in `src/version.ts` and commit the change.
+2. Run `bun run format:check`, `bun run lint`, `bun run typecheck`, and `bun test`.
 3. Build the release asset:
 
    ```sh
    tar -czf session-caffeinate.tar.gz -C src index.ts inhibitor.ts manager.ts rpc.ts service.ts tracker.ts tui.ts tui-update.ts update.ts updater.ts version.ts
    ```
 
-4. Tag and push:
+4. Compute the SHA-256 hash (`shasum -a 256 session-caffeinate.tar.gz` on macOS or `sha256sum session-caffeinate.tar.gz` on Linux).
+5. Write `release-notes.md` with a `## Changes` bullet list and a `## SHA-256` fenced block, for example:
+
+   ```markdown
+   ## Changes
+
+   - Short summary of a user-visible change.
+
+   ## SHA-256
+
+   ```
+   <64-hex-hash>  session-caffeinate.tar.gz
+   ```
+   ```
+
+6. Tag and push:
 
    ```sh
    git tag v<version>
    git push origin main --tags
    ```
 
-5. Create the GitHub release with the asset:
+7. Create the GitHub release with the asset and release notes file:
 
    ```sh
-   gh release create v<version> session-caffeinate.tar.gz --title "v<version>" --generate-notes
+   gh release create v<version> session-caffeinate.tar.gz --title "v<version>" --notes-file release-notes.md
    ```
 
-6. Verify the asset is reachable:
+8. Verify the asset is reachable and its hash matches the release description:
 
    ```sh
-   curl -fsSL https://github.com/henrygraesberg/opencode-caffeinate/releases/latest/download/session-caffeinate.tar.gz | tar -tzf -
+   curl -fsSL https://github.com/henrygraesberg/opencode-caffeinate/releases/latest/download/session-caffeinate.tar.gz | shasum -a 256
+   gh release view v<version> --json body
    ```

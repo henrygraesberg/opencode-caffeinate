@@ -12,6 +12,7 @@ export const UpdateRpc = Rpc.define({
           current: { type: "string" },
           latest: { type: "string" },
           releaseUrl: { type: "string" },
+          sha256: { type: "string" },
         },
         required: ["available", "current"],
         additionalProperties: false,

@@ -10,17 +10,25 @@
 #   ./install.sh --link       symlink this checkout's src directory (for development)
 #   ./install.sh --uninstall  remove the installed plugin
 #
+# Release downloads are verified against the SHA-256 hash in the GitHub release
+# notes before unpacking.
+#
 # Environment:
-#   OPENCODE_CONFIG_DIR              OpenCode config directory
-#                                    (default: ${XDG_CONFIG_HOME:-$HOME/.config}/opencode)
-#   OPENCODE_CAFFEINATE_RELEASE_URL  Release asset URL used when not run from a checkout
+#   OPENCODE_CONFIG_DIR                  OpenCode config directory
+#                                        (default: ${XDG_CONFIG_HOME:-$HOME/.config}/opencode)
+#   OPENCODE_CAFFEINATE_RELEASE_URL      Release asset URL used when not run from a checkout
+#   OPENCODE_CAFFEINATE_RELEASE_API_URL  Release metadata URL that contains the SHA-256 hash
+#   OPENCODE_CAFFEINATE_SHA256           Explicit SHA-256 hash (overrides the metadata URL)
 
 set -eu
 
 PLUGIN_ID="session-caffeinate"
 PLUGIN_FILES="index.ts inhibitor.ts manager.ts rpc.ts service.ts tracker.ts tui.ts tui-update.ts update.ts updater.ts version.ts"
 DEFAULT_RELEASE_URL="https://github.com/henrygraesberg/opencode-caffeinate/releases/latest/download/session-caffeinate.tar.gz"
+DEFAULT_RELEASE_API_URL="https://api.github.com/repos/henrygraesberg/opencode-caffeinate/releases/latest"
 RELEASE_URL="${OPENCODE_CAFFEINATE_RELEASE_URL:-$DEFAULT_RELEASE_URL}"
+RELEASE_API_URL="${OPENCODE_CAFFEINATE_RELEASE_API_URL:-$DEFAULT_RELEASE_API_URL}"
+EXPECTED_SHA256="${OPENCODE_CAFFEINATE_SHA256:-}"
 CONFIG_DIR="${OPENCODE_CONFIG_DIR:-${XDG_CONFIG_HOME:-$HOME/.config}/opencode}"
 PLUGINS_DIR="$CONFIG_DIR/plugins"
 TARGET="$PLUGINS_DIR/$PLUGIN_ID"
@@ -40,13 +48,21 @@ example piped from curl, to install the plugin files from the latest GitHub
 release.
 
 Options:
-  --release-url <url>  Release asset to download when not run from a checkout
-                       (default: $DEFAULT_RELEASE_URL)
+  --release-url <url>      Release asset to download when not run from a checkout
+                           (default: $DEFAULT_RELEASE_URL)
+  --release-api-url <url>  Release metadata URL containing the SHA-256 hash
+                           (default: $DEFAULT_RELEASE_API_URL)
+  --sha256 <hash>          Explicit expected SHA-256 hash (skips release metadata lookup)
+
+Release downloads are verified against the SHA-256 hash in the release notes
+before unpacking.
 
 Environment:
-  OPENCODE_CONFIG_DIR              Override the OpenCode config directory
-                                   (default: \${XDG_CONFIG_HOME:-\$HOME/.config}/opencode)
-  OPENCODE_CAFFEINATE_RELEASE_URL  Same as --release-url
+  OPENCODE_CONFIG_DIR                  Override the OpenCode config directory
+                                       (default: \${XDG_CONFIG_HOME:-\$HOME/.config}/opencode)
+  OPENCODE_CAFFEINATE_RELEASE_URL      Same as --release-url
+  OPENCODE_CAFFEINATE_RELEASE_API_URL  Same as --release-api-url
+  OPENCODE_CAFFEINATE_SHA256           Same as --sha256
 EOF
 }
 
@@ -64,6 +80,24 @@ while [ $# -gt 0 ]; do
       shift 2
       ;;
     --release-url=*) RELEASE_URL="${1#--release-url=}"; shift ;;
+    --release-api-url)
+      if [ $# -lt 2 ]; then
+        echo "install.sh: --release-api-url requires a URL" >&2
+        exit 1
+      fi
+      RELEASE_API_URL="$2"
+      shift 2
+      ;;
+    --release-api-url=*) RELEASE_API_URL="${1#--release-api-url=}"; shift ;;
+    --sha256)
+      if [ $# -lt 2 ]; then
+        echo "install.sh: --sha256 requires a hash" >&2
+        exit 1
+      fi
+      EXPECTED_SHA256="$2"
+      shift 2
+      ;;
+    --sha256=*) EXPECTED_SHA256="${1#--sha256=}"; shift ;;
     -h|--help) usage; exit 0 ;;
     *)
       echo "install.sh: unknown argument: $1" >&2
@@ -151,6 +185,55 @@ else
       exit 1
     fi
   fi
+
+  EXPECTED="$EXPECTED_SHA256"
+  if [ -z "$EXPECTED" ]; then
+    NOTES="$TMP_DIR/release.json"
+    echo "Fetching release checksum"
+    if command -v curl >/dev/null 2>&1; then
+      if ! curl -fsSL -H "Accept: application/vnd.github+json" -H "User-Agent: opencode-caffeinate" "$RELEASE_API_URL" -o "$NOTES"; then
+        echo "install.sh: failed to fetch release notes from $RELEASE_API_URL" >&2
+        exit 1
+      fi
+    else
+      if ! wget -qO "$NOTES" --header="Accept: application/vnd.github+json" --header="User-Agent: opencode-caffeinate" "$RELEASE_API_URL"; then
+        echo "install.sh: failed to fetch release notes from $RELEASE_API_URL" >&2
+        exit 1
+      fi
+    fi
+    EXPECTED=$(grep '"body"' "$NOTES" | grep -oE '[0-9a-fA-F]{64}[[:space:]]+session-caffeinate\.tar\.gz' | head -n 1 | sed 's/[[:space:]].*//')
+    if [ -z "$EXPECTED" ]; then
+      echo "install.sh: $RELEASE_API_URL does not include a SHA-256 hash for session-caffeinate.tar.gz" >&2
+      exit 1
+    fi
+  fi
+  EXPECTED=$(printf '%s' "$EXPECTED" | tr 'A-F' 'a-f')
+  case "$EXPECTED" in
+    *[!0-9a-f]*)
+      echo "install.sh: invalid SHA-256 hash: $EXPECTED" >&2
+      exit 1
+      ;;
+  esac
+  if [ ${#EXPECTED} -ne 64 ]; then
+    echo "install.sh: invalid SHA-256 hash: $EXPECTED" >&2
+    exit 1
+  fi
+  if command -v sha256sum >/dev/null 2>&1; then
+    ACTUAL=$(sha256sum "$ARCHIVE" | awk '{print $1}')
+  elif command -v shasum >/dev/null 2>&1; then
+    ACTUAL=$(shasum -a 256 "$ARCHIVE" | awk '{print $1}')
+  elif command -v openssl >/dev/null 2>&1; then
+    ACTUAL=$(openssl dgst -sha256 "$ARCHIVE" | awk '{print $NF}')
+  else
+    echo "install.sh: sha256sum, shasum, or openssl is required to verify the release archive" >&2
+    exit 1
+  fi
+  ACTUAL=$(printf '%s' "$ACTUAL" | tr 'A-F' 'a-f')
+  if [ "$ACTUAL" != "$EXPECTED" ]; then
+    echo "install.sh: SHA-256 mismatch for $RELEASE_URL (expected $EXPECTED, got $ACTUAL)" >&2
+    exit 1
+  fi
+  echo "Verified SHA-256 $ACTUAL"
 
   mkdir -p "$PLUGINS_DIR"
   rm -rf -- "$TARGET"

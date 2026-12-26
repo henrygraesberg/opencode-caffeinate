@@ -10,17 +10,24 @@
 #   .\install.ps1 -Uninstall   remove the installed plugin
 #   .\install.ps1 -Help        show this help
 #
+# Release downloads are verified against the SHA-256 hash in the GitHub release
+# notes before unpacking.
+#
 # Environment:
-#   OPENCODE_CONFIG_DIR              OpenCode config directory
-#                                    (default: ${XDG_CONFIG_HOME:-$HOME/.config}/opencode)
-#   OPENCODE_CAFFEINATE_RELEASE_URL  Release asset URL used when not run from a checkout
+#   OPENCODE_CONFIG_DIR                  OpenCode config directory
+#                                        (default: ${XDG_CONFIG_HOME:-$HOME/.config}/opencode)
+#   OPENCODE_CAFFEINATE_RELEASE_URL      Release asset URL used when not run from a checkout
+#   OPENCODE_CAFFEINATE_RELEASE_API_URL  Release metadata URL that contains the SHA-256 hash
+#   OPENCODE_CAFFEINATE_SHA256           Explicit SHA-256 hash (overrides the metadata URL)
 
 [CmdletBinding()]
 param(
     [switch]$Uninstall,
     [Alias("h")]
     [switch]$Help,
-    [string]$ReleaseUrl = $env:OPENCODE_CAFFEINATE_RELEASE_URL
+    [string]$ReleaseUrl = $env:OPENCODE_CAFFEINATE_RELEASE_URL,
+    [string]$ReleaseApiUrl = $env:OPENCODE_CAFFEINATE_RELEASE_API_URL,
+    [string]$Sha256 = $env:OPENCODE_CAFFEINATE_SHA256
 )
 
 $ErrorActionPreference = "Stop"
@@ -40,8 +47,12 @@ $PluginFiles = @(
     "version.ts"
 )
 $DefaultReleaseUrl = "https://github.com/henrygraesberg/opencode-caffeinate/releases/latest/download/session-caffeinate.tar.gz"
+$DefaultReleaseApiUrl = "https://api.github.com/repos/henrygraesberg/opencode-caffeinate/releases/latest"
 if ([string]::IsNullOrWhiteSpace($ReleaseUrl)) {
     $ReleaseUrl = $DefaultReleaseUrl
+}
+if ([string]::IsNullOrWhiteSpace($ReleaseApiUrl)) {
+    $ReleaseApiUrl = $DefaultReleaseApiUrl
 }
 
 $HomeDir = if ($env:USERPROFILE) { $env:USERPROFILE } elseif ($env:HOME) { $env:HOME } else { [Environment]::GetFolderPath("UserProfile") }
@@ -64,16 +75,24 @@ after downloading it with Invoke-WebRequest, to install the plugin files
 from the latest GitHub release.
 
 Options:
-  -Uninstall           Remove the installed plugin
-  -ReleaseUrl <url>    Release asset to download when not run from a checkout
-                       (default: $DefaultReleaseUrl)
-  -Help                Show this help
+  -Uninstall                Remove the installed plugin
+  -ReleaseUrl <url>         Release asset to download when not run from a checkout
+                            (default: $DefaultReleaseUrl)
+  -ReleaseApiUrl <url>      Release metadata URL containing the SHA-256 hash
+                            (default: $DefaultReleaseApiUrl)
+  -Sha256 <hash>            Explicit expected SHA-256 hash (skips release metadata lookup)
+  -Help                     Show this help
+
+Release downloads are verified against the SHA-256 hash in the release notes
+before unpacking.
 
 Environment:
-  OPENCODE_CONFIG_DIR              Override the OpenCode config directory
-                                   (default: `$HOME/.config/opencode, or
-                                   `$XDG_CONFIG_HOME/opencode when set)
-  OPENCODE_CAFFEINATE_RELEASE_URL  Same as -ReleaseUrl
+  OPENCODE_CONFIG_DIR                  Override the OpenCode config directory
+                                       (default: `$HOME/.config/opencode, or
+                                       `$XDG_CONFIG_HOME/opencode when set)
+  OPENCODE_CAFFEINATE_RELEASE_URL      Same as -ReleaseUrl
+  OPENCODE_CAFFEINATE_RELEASE_API_URL  Same as -ReleaseApiUrl
+  OPENCODE_CAFFEINATE_SHA256           Same as -Sha256
 "@
 }
 
@@ -127,13 +146,39 @@ try {
         $ExtractDir = Join-Path $TempDir "extracted"
         New-Item -ItemType Directory -Path $ExtractDir -Force | Out-Null
 
-        Write-Output "Downloading $ReleaseUrl"
         if ($PSVersionTable.PSVersion.Major -lt 6) {
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        }
+
+        Write-Output "Downloading $ReleaseUrl"
+        if ($PSVersionTable.PSVersion.Major -lt 6) {
             Invoke-WebRequest -Uri $ReleaseUrl -OutFile $Archive -UseBasicParsing
         } else {
             Invoke-WebRequest -Uri $ReleaseUrl -OutFile $Archive
         }
+
+        if ([string]::IsNullOrWhiteSpace($Sha256)) {
+            Write-Output "Fetching release checksum"
+            $ReleaseHeaders = @{
+                Accept = "application/vnd.github+json"
+                "User-Agent" = "opencode-caffeinate"
+            }
+            $Release = Invoke-RestMethod -Uri $ReleaseApiUrl -Headers $ReleaseHeaders
+            $HashMatch = [regex]::Match([string]$Release.body, '([0-9a-fA-F]{64})\s+session-caffeinate\.tar\.gz')
+            if (-not $HashMatch.Success) {
+                throw "$ReleaseApiUrl does not include a SHA-256 hash for session-caffeinate.tar.gz"
+            }
+            $Sha256 = $HashMatch.Groups[1].Value
+        }
+        $Sha256 = $Sha256.Trim().ToLowerInvariant()
+        if ($Sha256 -notmatch '^[0-9a-f]{64}$') {
+            throw "invalid SHA-256 hash: $Sha256"
+        }
+        $ActualSha256 = (Get-FileHash -LiteralPath $Archive -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ($ActualSha256 -ne $Sha256) {
+            throw "SHA-256 mismatch for ${ReleaseUrl}: expected $Sha256, got $ActualSha256"
+        }
+        Write-Output "Verified SHA-256 $ActualSha256"
 
         & $TarCommand.Source -xzf $Archive -C $ExtractDir
         if ($LASTEXITCODE -ne 0) {

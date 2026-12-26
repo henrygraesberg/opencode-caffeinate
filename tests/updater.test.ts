@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import { execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -7,6 +8,10 @@ import { applyUpdate, parseStagedVersion, PLUGIN_FILES, RELEASE_ASSET_URL, type 
 
 function tempDir() {
   return mkdtempSync(path.join(os.tmpdir(), "session-caffeinate-updater-test-"))
+}
+
+function sha256(buffer: Buffer): string {
+  return createHash("sha256").update(buffer).digest("hex")
 }
 
 function releaseFiles(version = "0.4.0", overrides: Record<string, string | undefined> = {}) {
@@ -60,12 +65,18 @@ describe("parseStagedVersion", () => {
 })
 
 describe("applyUpdate", () => {
-  test("downloads and extracts the release archive, then replaces plugin files", async () => {
+  test("verifies the hash, extracts the release archive, and replaces plugin files", async () => {
     const installDir = installFixture()
     const files = releaseFiles("0.4.0")
-    const { fetchImpl, calls } = archiveFetch(buildArchive(files))
+    const archive = buildArchive(files)
+    const { fetchImpl, calls } = archiveFetch(archive)
     try {
-      const result = await applyUpdate({ installDir, expectedVersion: "0.4.0", fetchImpl })
+      const result = await applyUpdate({
+        installDir,
+        expectedVersion: "0.4.0",
+        expectedSha256: sha256(archive),
+        fetchImpl,
+      })
       expect(result).toEqual({ version: "0.4.0" })
       expect(calls).toHaveLength(1)
       expect(calls[0].url).toBe(RELEASE_ASSET_URL)
@@ -78,13 +89,71 @@ describe("applyUpdate", () => {
     }
   })
 
+  test("accepts an uppercase expected hash", async () => {
+    const installDir = installFixture()
+    const archive = buildArchive(releaseFiles("0.4.0"))
+    const { fetchImpl } = archiveFetch(archive)
+    try {
+      const result = await applyUpdate({
+        installDir,
+        expectedVersion: "0.4.0",
+        expectedSha256: sha256(archive).toUpperCase(),
+        fetchImpl,
+      })
+      expect(result.version).toBe("0.4.0")
+    } finally {
+      rmSync(installDir, { recursive: true, force: true })
+    }
+  })
+
+  test("rejects a SHA-256 mismatch before extracting anything", async () => {
+    const installDir = installFixture()
+    const archive = buildArchive(releaseFiles("0.4.0"))
+    const { fetchImpl } = archiveFetch(archive)
+    let extracted = false
+    try {
+      await expect(
+        applyUpdate({
+          installDir,
+          expectedVersion: "0.4.0",
+          expectedSha256: "0".repeat(64),
+          fetchImpl,
+          extract: async () => {
+            extracted = true
+          },
+        }),
+      ).rejects.toThrow("SHA-256 mismatch")
+      expect(extracted).toBe(false)
+      expect(readFileSync(path.join(installDir, "index.ts"), "utf8")).toBe("// old: index.ts\n")
+    } finally {
+      rmSync(installDir, { recursive: true, force: true })
+    }
+  })
+
+  test("requires a valid expected SHA-256 hash before downloading", async () => {
+    const installDir = installFixture()
+    const archive = buildArchive(releaseFiles("0.4.0"))
+    const { fetchImpl, calls } = archiveFetch(archive)
+    try {
+      for (const expectedSha256 of ["", "not-a-hash", "0".repeat(63)]) {
+        await expect(applyUpdate({ installDir, expectedSha256, fetchImpl })).rejects.toThrow("valid SHA-256")
+      }
+      expect(calls).toHaveLength(0)
+      expect(readFileSync(path.join(installDir, "index.ts"), "utf8")).toBe("// old: index.ts\n")
+    } finally {
+      rmSync(installDir, { recursive: true, force: true })
+    }
+  })
+
   test("supports a custom asset URL", async () => {
     const installDir = installFixture()
-    const { fetchImpl, calls } = archiveFetch(buildArchive(releaseFiles("0.4.0")))
+    const archive = buildArchive(releaseFiles("0.4.0"))
+    const { fetchImpl, calls } = archiveFetch(archive)
     try {
       await applyUpdate({
         installDir,
         expectedVersion: "0.4.0",
+        expectedSha256: sha256(archive),
         assetUrl: "https://example.test/session-caffeinate.tar.gz",
         fetchImpl,
       })
@@ -96,9 +165,12 @@ describe("applyUpdate", () => {
 
   test("does not touch the install when the download fails", async () => {
     const installDir = installFixture()
-    const { fetchImpl } = archiveFetch(Buffer.from("not found"), 404, false)
+    const archive = buildArchive(releaseFiles("0.4.0"))
+    const { fetchImpl } = archiveFetch(archive, 404, false)
     try {
-      await expect(applyUpdate({ installDir, expectedVersion: "0.4.0", fetchImpl })).rejects.toThrow("HTTP 404")
+      await expect(
+        applyUpdate({ installDir, expectedVersion: "0.4.0", expectedSha256: sha256(archive), fetchImpl }),
+      ).rejects.toThrow("HTTP 404")
       expect(readFileSync(path.join(installDir, "index.ts"), "utf8")).toBe("// old: index.ts\n")
     } finally {
       rmSync(installDir, { recursive: true, force: true })
@@ -107,11 +179,12 @@ describe("applyUpdate", () => {
 
   test("does not touch the install when a file is missing from the archive", async () => {
     const installDir = installFixture()
-    const { fetchImpl } = archiveFetch(buildArchive(releaseFiles("0.4.0", { "tracker.ts": undefined })))
+    const archive = buildArchive(releaseFiles("0.4.0", { "tracker.ts": undefined }))
+    const { fetchImpl } = archiveFetch(archive)
     try {
-      await expect(applyUpdate({ installDir, expectedVersion: "0.4.0", fetchImpl })).rejects.toThrow(
-        "release archive is missing tracker.ts",
-      )
+      await expect(
+        applyUpdate({ installDir, expectedVersion: "0.4.0", expectedSha256: sha256(archive), fetchImpl }),
+      ).rejects.toThrow("release archive is missing tracker.ts")
       expect(readFileSync(path.join(installDir, "index.ts"), "utf8")).toBe("// old: index.ts\n")
     } finally {
       rmSync(installDir, { recursive: true, force: true })
@@ -120,11 +193,12 @@ describe("applyUpdate", () => {
 
   test("does not touch the install when the archive version does not match", async () => {
     const installDir = installFixture()
-    const { fetchImpl } = archiveFetch(buildArchive(releaseFiles("0.4.1")))
+    const archive = buildArchive(releaseFiles("0.4.1"))
+    const { fetchImpl } = archiveFetch(archive)
     try {
-      await expect(applyUpdate({ installDir, expectedVersion: "0.4.0", fetchImpl })).rejects.toThrow(
-        "release archive contains v0.4.1, expected v0.4.0",
-      )
+      await expect(
+        applyUpdate({ installDir, expectedVersion: "0.4.0", expectedSha256: sha256(archive), fetchImpl }),
+      ).rejects.toThrow("release archive contains v0.4.1, expected v0.4.0")
       expect(readFileSync(path.join(installDir, "index.ts"), "utf8")).toBe("// old: index.ts\n")
     } finally {
       rmSync(installDir, { recursive: true, force: true })
@@ -133,13 +207,12 @@ describe("applyUpdate", () => {
 
   test("rejects an archive with an invalid version.ts", async () => {
     const installDir = installFixture()
-    const { fetchImpl } = archiveFetch(
-      buildArchive(releaseFiles("0.4.0", { "version.ts": "export const SOMETHING = 1\n" })),
-    )
+    const archive = buildArchive(releaseFiles("0.4.0", { "version.ts": "export const SOMETHING = 1\n" }))
+    const { fetchImpl } = archiveFetch(archive)
     try {
-      await expect(applyUpdate({ installDir, expectedVersion: "0.4.0", fetchImpl })).rejects.toThrow(
-        "invalid version.ts",
-      )
+      await expect(
+        applyUpdate({ installDir, expectedVersion: "0.4.0", expectedSha256: sha256(archive), fetchImpl }),
+      ).rejects.toThrow("invalid version.ts")
       expect(readFileSync(path.join(installDir, "index.ts"), "utf8")).toBe("// old: index.ts\n")
     } finally {
       rmSync(installDir, { recursive: true, force: true })
@@ -148,14 +221,15 @@ describe("applyUpdate", () => {
 
   test("surfaces extraction failures without touching the install", async () => {
     const installDir = installFixture()
-    const { fetchImpl } = archiveFetch(Buffer.from("archive bytes"))
+    const archive = buildArchive(releaseFiles("0.4.0"))
+    const { fetchImpl } = archiveFetch(archive)
     const extract = async () => {
       throw new Error("tar failed")
     }
     try {
-      await expect(applyUpdate({ installDir, expectedVersion: "0.4.0", fetchImpl, extract })).rejects.toThrow(
-        "tar failed",
-      )
+      await expect(
+        applyUpdate({ installDir, expectedVersion: "0.4.0", expectedSha256: sha256(archive), fetchImpl, extract }),
+      ).rejects.toThrow("tar failed")
       expect(readFileSync(path.join(installDir, "index.ts"), "utf8")).toBe("// old: index.ts\n")
     } finally {
       rmSync(installDir, { recursive: true, force: true })

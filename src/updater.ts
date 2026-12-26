@@ -2,6 +2,7 @@
 // files in place. Used by the TUI update dialog.
 
 import { execFile } from "node:child_process"
+import { createHash } from "node:crypto"
 import { copyFile, mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
@@ -34,6 +35,7 @@ export type UpdateFetch = (
 
 export interface ApplyUpdateOptions {
   installDir: string
+  expectedSha256: string
   assetUrl?: string
   expectedVersion?: string
   fetchImpl?: UpdateFetch
@@ -53,6 +55,11 @@ export function parseStagedVersion(source: string): string | undefined {
 }
 
 export async function applyUpdate(options: ApplyUpdateOptions): Promise<{ version: string }> {
+  const expectedSha256 = options.expectedSha256.trim().toLowerCase()
+  if (!/^[0-9a-f]{64}$/.test(expectedSha256)) {
+    throw new Error("release notes do not include a valid SHA-256 hash for session-caffeinate.tar.gz")
+  }
+
   const fetchImpl: UpdateFetch = options.fetchImpl ?? fetch
   const extract = options.extract ?? extractWithTar
   const tempDir = await mkdtemp(path.join(os.tmpdir(), "session-caffeinate-update-"))
@@ -62,8 +69,14 @@ export async function applyUpdate(options: ApplyUpdateOptions): Promise<{ versio
     })
     if (!response.ok) throw new Error(`release download failed with HTTP ${response.status ?? "error"}`)
 
+    const archive = Buffer.from(await response.arrayBuffer())
+    const actualSha256 = createHash("sha256").update(archive).digest("hex")
+    if (actualSha256 !== expectedSha256) {
+      throw new Error(`SHA-256 mismatch for release archive: expected ${expectedSha256}, got ${actualSha256}`)
+    }
+
     const archivePath = path.join(tempDir, "session-caffeinate.tar.gz")
-    await writeFile(archivePath, Buffer.from(await response.arrayBuffer()))
+    await writeFile(archivePath, archive)
 
     const stagingDir = path.join(tempDir, "staging")
     await mkdir(stagingDir, { recursive: true })

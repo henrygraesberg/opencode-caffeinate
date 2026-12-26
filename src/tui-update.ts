@@ -8,6 +8,7 @@ export interface UpdateInfo {
   current: string
   latest: string
   releaseUrl?: string
+  sha256?: string
 }
 
 export interface OfferUpdateOptions {
@@ -30,6 +31,7 @@ interface UpdateStatus {
   current?: unknown
   latest?: unknown
   releaseUrl?: unknown
+  sha256?: unknown
 }
 
 function sleep(ms: number): Promise<void> {
@@ -57,7 +59,8 @@ export async function offerUpdate(options: OfferUpdateOptions): Promise<OfferUpd
   if (typeof status.current !== "string" || typeof status.latest !== "string") return "no-update"
 
   const releaseUrl = typeof status.releaseUrl === "string" ? status.releaseUrl : undefined
-  const info: UpdateInfo = { current: status.current, latest: status.latest, releaseUrl }
+  const sha256 = typeof status.sha256 === "string" ? status.sha256 : undefined
+  const info: UpdateInfo = { current: status.current, latest: status.latest, releaseUrl, sha256 }
 
   let confirmed: boolean | undefined
   try {

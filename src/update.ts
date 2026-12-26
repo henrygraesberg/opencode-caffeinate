@@ -12,6 +12,7 @@ export interface UpdateAvailable {
   current: string
   latest: string
   releaseUrl: string
+  sha256?: string
 }
 
 export interface UpdateStatus {
@@ -19,6 +20,7 @@ export interface UpdateStatus {
   current: string
   latest?: string
   releaseUrl?: string
+  sha256?: string
 }
 
 export interface CheckUpdateOptions {
@@ -32,6 +34,13 @@ export type FetchLike = (
   input: string,
   init: { headers: Record<string, string>; signal?: AbortSignal },
 ) => Promise<{ ok: boolean; json(): Promise<unknown> }>
+
+// Release notes include the release archive hash as `<sha256>  session-caffeinate.tar.gz`.
+export function parseSha256FromReleaseBody(body: unknown): string | undefined {
+  if (typeof body !== "string") return undefined
+  const match = /\b([0-9a-fA-F]{64})\s+session-caffeinate\.tar\.gz\b/.exec(body)
+  return match ? match[1].toLowerCase() : undefined
+}
 
 export function parseVersion(value: string): [number, number, number] | undefined {
   const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(value.trim())
@@ -67,7 +76,8 @@ export async function checkForUpdate(options: CheckUpdateOptions = {}): Promise<
     const tag = typeof record?.tag_name === "string" ? record.tag_name.trim().replace(/^v/, "") : undefined
     if (!tag || !isNewerVersion(current, tag)) return undefined
     const releaseUrl = typeof record?.html_url === "string" ? record.html_url : RELEASES_URL
-    return { current, latest: tag, releaseUrl }
+    const sha256 = parseSha256FromReleaseBody(record?.body)
+    return { current, latest: tag, releaseUrl, ...(sha256 ? { sha256 } : {}) }
   } catch {
     return undefined
   }
@@ -104,6 +114,7 @@ export async function updateStatus(): Promise<UpdateStatus> {
     current: update.current,
     latest: update.latest,
     releaseUrl: update.releaseUrl,
+    ...(update.sha256 ? { sha256: update.sha256 } : {}),
   }
 }
 
@@ -111,7 +122,7 @@ export function updatePromptMessage(update: { current: string; latest: string; r
   const lines = [
     `session-caffeinate v${update.latest} is available (installed: v${update.current}).`,
     "",
-    "Update now? The installed plugin files will be replaced and the plugin reloaded.",
+    "Update now? The release archive is verified against its SHA-256 hash, then the installed plugin files are replaced and the plugin reloaded.",
   ]
   if (update.releaseUrl) lines.push("", `Release notes: ${update.releaseUrl}`)
   return lines.join("\n")
